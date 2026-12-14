@@ -20,22 +20,28 @@ local states = {
 	AutoRun = false,
 	BunnyHop = false,
 	SwimAir = false,
+	SpiderClimb = false,
 	Spin = false,
 	Highlight = false,
+	NameTags = false,
 	Invisible = false,
 	Trail = false,
+	Sparkles = false,
+	FireAura = false,
 	Zoom = false,
 	NightVision = false,
-	Freecam = false,
 	XrayParts = false,
+	Fullbright = false,
 	NeonBody = false,
 	DiscoFog = false,
-	AntiFall = false
+	AntiFall = false,
+	SpinBot = false
 }
 
+local customSpeedValue = 60
 local dashCooldown = false
 local canJump = true
-local bv, bg, spinBav, activeTrail, nightCC, neonLoop, discoLoop, xraySaved, originalColors
+local bv, bg, spinBav, activeTrail, activeSparkles, activeFire, nightCC, discoLoop, xraySaved
 
 local function getChar()
 	local char = player.Character or player.CharacterAdded:Wait()
@@ -43,16 +49,16 @@ local function getChar()
 end
 
 -- ==========================================
--- 1. NEXUS HUB (CHRISTMAS THEME GUI)
+-- 1. NEXUS HUB v3 (CHRISTMAS ULTIMATE GUI)
 -- ==========================================
 local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "NexusHubChristmasV2"
+screenGui.Name = "NexusHubChristmasV3"
 screenGui.ResetOnSpawn = false
 screenGui.Parent = player:WaitForChild("PlayerGui")
 
 local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0, 480, 0, 360)
-mainFrame.Position = UDim2.new(0.5, -240, 0.5, -180)
+mainFrame.Size = UDim2.new(0, 520, 0, 390)
+mainFrame.Position = UDim2.new(0.5, -260, 0.5, -195)
 mainFrame.BackgroundColor3 = Color3.fromRGB(125, 15, 25) -- Christmas Red
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
@@ -77,10 +83,10 @@ titleBar.Parent = mainFrame
 Instance.new("UICorner", titleBar).CornerRadius = UDim.new(0, 14)
 
 local titleLabel = Instance.new("TextLabel")
-titleLabel.Size = UDim2.new(1, -55, 1, 0)
+titleLabel.Size = UDim2.new(1, -90, 1, 0)
 titleLabel.Position = UDim2.new(0, 14, 0, 0)
 titleLabel.BackgroundTransparency = 1
-titleLabel.Text = "🎄 NEXUS HUB v2 | [RightShift] Hide ❄️"
+titleLabel.Text = "🎄 NEXUS HUB v3 | [RightShift] Hide ❄️"
 titleLabel.TextColor3 = Color3.fromRGB(255, 235, 130)
 titleLabel.Font = Enum.Font.FredokaOne
 titleLabel.TextSize = 17
@@ -88,11 +94,11 @@ titleLabel.TextXAlignment = Enum.TextXAlignment.Left
 titleLabel.ZIndex = 4
 titleLabel.Parent = titleBar
 
--- Minimize Button
+-- Minimize Button (-)
 local minBtn = Instance.new("TextButton")
 minBtn.Size = UDim2.new(0, 30, 0, 30)
-minBtn.Position = UDim2.new(1, -38, 0.5, -15)
-minBtn.BackgroundColor3 = Color3.fromRGB(180, 30, 40)
+minBtn.Position = UDim2.new(1, -74, 0.5, -15)
+minBtn.BackgroundColor3 = Color3.fromRGB(215, 140, 20)
 minBtn.Text = "-"
 minBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 minBtn.Font = Enum.Font.FredokaOne
@@ -101,19 +107,36 @@ minBtn.ZIndex = 4
 minBtn.Parent = titleBar
 Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 8)
 
+-- Close Button (X)
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 30, 0, 30)
+closeBtn.Position = UDim2.new(1, -38, 0.5, -15)
+closeBtn.BackgroundColor3 = Color3.fromRGB(190, 25, 35)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.Font = Enum.Font.FredokaOne
+closeBtn.TextSize = 16
+closeBtn.ZIndex = 4
+closeBtn.Parent = titleBar
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 8)
+
 local minimized = false
 minBtn.MouseButton1Click:Connect(function()
 	minimized = not minimized
 	mainFrame:TweenSize(
-		minimized and UDim2.new(0, 480, 0, 44) or UDim2.new(0, 480, 0, 360),
+		minimized and UDim2.new(0, 520, 0, 44) or UDim2.new(0, 520, 0, 390),
 		Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.25, true
 	)
 	minBtn.Text = minimized and "+" or "-"
 end)
 
+closeBtn.MouseButton1Click:Connect(function()
+	screenGui:Destroy()
+end)
+
 -- Falling Snowflakes Effect
 task.spawn(function()
-	while task.wait(0.22) do
+	while screenGui.Parent and task.wait(0.22) do
 		if not minimized and mainFrame.Visible then
 			local snow = Instance.new("TextLabel")
 			snow.Size = UDim2.new(0, 16, 0, 16)
@@ -128,20 +151,24 @@ task.spawn(function()
 			snow:TweenPosition(
 				UDim2.new(snow.Position.X.Scale + (math.random(-10, 10)/100), 0, 1.05, 0),
 				Enum.EasingDirection.In, Enum.EasingStyle.Linear, math.random(3, 5), true,
-				function() snow:Destroy() end
+				function() if snow then snow:Destroy() end end
 			)
 		end
 	end
 end)
 
 -- ==========================================
--- 2. CATEGORY SIDEBAR & PAGE SYSTEM
+-- 2. CATEGORY SIDEBAR (SCROLLABLE) & PAGES
 -- ==========================================
-local sidebar = Instance.new("Frame")
-sidebar.Size = UDim2.new(0, 135, 1, -54)
+local sidebar = Instance.new("ScrollingFrame")
+sidebar.Size = UDim2.new(0, 145, 1, -54)
 sidebar.Position = UDim2.new(0, 8, 0, 49)
 sidebar.BackgroundColor3 = Color3.fromRGB(95, 10, 18)
 sidebar.BorderSizePixel = 0
+sidebar.ScrollBarThickness = 3
+sidebar.ScrollBarImageColor3 = Color3.fromRGB(255, 215, 0)
+sidebar.AutomaticCanvasSize = Enum.AutomaticSize.Y
+sidebar.CanvasSize = UDim2.new(0, 0, 0, 0)
 sidebar.ZIndex = 2
 sidebar.Parent = mainFrame
 Instance.new("UICorner", sidebar).CornerRadius = UDim.new(0, 10)
@@ -155,10 +182,11 @@ sideLayout.Padding = UDim.new(0, 6)
 sideLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 local sidePad = Instance.new("UIPadding", sidebar)
 sidePad.PaddingTop = UDim.new(0, 8)
+sidePad.PaddingBottom = UDim.new(0, 8)
 
 local pagesContainer = Instance.new("Frame")
-pagesContainer.Size = UDim2.new(1, -157, 1, -54)
-pagesContainer.Position = UDim2.new(0, 149, 0, 49)
+pagesContainer.Size = UDim2.new(1, -167, 1, -54)
+pagesContainer.Position = UDim2.new(0, 159, 0, 49)
 pagesContainer.BackgroundTransparency = 1
 pagesContainer.ZIndex = 2
 pagesContainer.Parent = mainFrame
@@ -168,12 +196,12 @@ local tabButtons = {}
 
 local function createCategory(name, icon)
 	local tabBtn = Instance.new("TextButton")
-	tabBtn.Size = UDim2.new(1, -12, 0, 36)
+	tabBtn.Size = UDim2.new(1, -12, 0, 34)
 	tabBtn.BackgroundColor3 = Color3.fromRGB(22, 95, 48)
 	tabBtn.Text = icon .. " " .. name
 	tabBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	tabBtn.Font = Enum.Font.GothamBold
-	tabBtn.TextSize = 13
+	tabBtn.TextSize = 12
 	tabBtn.ZIndex = 3
 	tabBtn.Parent = sidebar
 	Instance.new("UICorner", tabBtn).CornerRadius = UDim.new(0, 8)
@@ -206,16 +234,20 @@ local function createCategory(name, icon)
 	return page
 end
 
--- 5 Categories
+-- 8 CATEGORIES
 local movePage = createCategory("Movement", "🚀")
+local playerPage = createCategory("Player", "🏃")
 local visualPage = createCategory("Visuals", "👁️")
+local effectsPage = createCategory("Effects", "✨")
 local charPage = createCategory("Character", "🎭")
 local tpPage = createCategory("Teleport", "🌀")
-local worldPage = createCategory("World & Fun", "🎅")
+local worldPage = createCategory("World", "🌍")
+local funPage = createCategory("Fun & Troll", "🎅")
 
 movePage.Visible = true
 tabButtons["Movement"].BackgroundColor3 = Color3.fromRGB(210, 45, 55)
 
+-- Button & Input Helpers
 local function addFeature(parentPage, text, isToggle, callback)
 	local btn = Instance.new("TextButton")
 	btn.Size = UDim2.new(1, -8, 0, 36)
@@ -245,83 +277,136 @@ local function addFeature(parentPage, text, isToggle, callback)
 	end)
 end
 
+local function addInputBox(parentPage, placeholder, buttonText, callback)
+	local holder = Instance.new("Frame")
+	holder.Size = UDim2.new(1, -8, 0, 36)
+	holder.BackgroundColor3 = Color3.fromRGB(85, 12, 20)
+	holder.ZIndex = 4
+	holder.Parent = parentPage
+	Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 8)
+
+	local box = Instance.new("TextBox")
+	box.Size = UDim2.new(0.62, -6, 1, -6)
+	box.Position = UDim2.new(0, 4, 0, 3)
+	box.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	box.TextColor3 = Color3.fromRGB(20, 20, 20)
+	box.PlaceholderText = placeholder
+	box.Text = ""
+	box.Font = Enum.Font.GothamBold
+	box.TextSize = 12
+	box.ZIndex = 5
+	box.Parent = holder
+	Instance.new("UICorner", box).CornerRadius = UDim.new(0, 6)
+
+	local applyBtn = Instance.new("TextButton")
+	applyBtn.Size = UDim2.new(0.38, -4, 1, -6)
+	applyBtn.Position = UDim2.new(0.62, 2, 0, 3)
+	applyBtn.BackgroundColor3 = Color3.fromRGB(25, 115, 55)
+	applyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	applyBtn.Text = buttonText
+	applyBtn.Font = Enum.Font.GothamBold
+	applyBtn.TextSize = 12
+	applyBtn.ZIndex = 5
+	applyBtn.Parent = holder
+Instance.new("UICorner", applyBtn).CornerRadius = UDim.new(0, 6)
+applyBtn.MouseButton1Click:Connect(function()
+callback(box.Text)
+end)
+end
 -- ==========================================
--- CATEGORY 1: MOVEMENT (8 FEATURES)
+-- 1. MOVEMENT (7 FEATURES)
 -- ==========================================
 addFeature(movePage, "Fly Mode", true, function(state)
-	states.Fly = state
-	local _, _, root = getChar()
-	if state then
-		bv = Instance.new("BodyVelocity", root)
-		bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
-		bg = Instance.new("BodyGyro", root)
-		bg.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
-	else
-		if bv then bv:Destroy() bv = nil end
-		if bg then bg:Destroy() bg = nil end
-	end
+states.Fly = state
+local _, _, root = getChar()
+if state then
+bv = Instance.new("BodyVelocity", root)
+bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+bg = Instance.new("BodyGyro", root)
+bg.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+else
+if bv then bv:Destroy() bv = nil end
+if bg then bg:Destroy() bg = nil end
+end
 end)
-
 addFeature(movePage, "Infinite Jump", true, function(state)
-	states.InfiniteJump = state
+states.InfiniteJump = state
 end)
-
 addFeature(movePage, "Noclip (Wall Pass)", true, function(state)
-	states.Noclip = state
+states.Noclip = state
 end)
-
-addFeature(movePage, "Santa Speed (55)", true, function(state)
-	states.Speed = state
-	local _, hum = getChar()
-	hum.WalkSpeed = state and 55 or 16
+addFeature(movePage, "Spider Wall Climb", true, function(state)
+states.SpiderClimb = state
 end)
-
-addFeature(movePage, "Super Jump (130)", true, function(state)
-	states.SuperJump = state
-	local _, hum = getChar()
-	hum.UseJumpPower = true
-	hum.JumpPower = state and 130 or 50
-end)
-
 addFeature(movePage, "Auto-Run Forward", true, function(state)
-	states.AutoRun = state
+states.AutoRun = state
 end)
-
 addFeature(movePage, "Auto Bunny-Hop", true, function(state)
-	states.BunnyHop = state
+states.BunnyHop = state
 end)
-
 addFeature(movePage, "Swim in Air", true, function(state)
-	states.SwimAir = state
-	local _, hum = getChar()
-	hum:SetStateEnabled(Enum.HumanoidStateType.GettingUp, not state)
-	if state then
-		hum:ChangeState(Enum.HumanoidStateType.Swimming)
-	end
+states.SwimAir = state
+local _, hum = getChar()
+hum:SetStateEnabled(Enum.HumanoidStateType.GettingUp, not state)
+if state then hum:ChangeState(Enum.HumanoidStateType.Swimming) end
 end)
-
 local function doDash()
-	if dashCooldown then return end
-	dashCooldown = true
-	local _, _, root = getChar()
-	local dashBv = Instance.new("BodyVelocity", root)
-	dashBv.MaxForce = Vector3.new(1e5, 0, 1e5)
-	dashBv.Velocity = root.CFrame.LookVector * 110
-	task.wait(0.2)
-	dashBv:Destroy()
-	task.wait(0.8)
-	dashCooldown = false
+if dashCooldown then return end
+dashCooldown = true
+local _, _, root = getChar()
+local dashBv = Instance.new("BodyVelocity", root)
+dashBv.MaxForce = Vector3.new(1e5, 0, 1e5)
+dashBv.Velocity = root.CFrame.LookVector * 115
+task.wait(0.2)
+dashBv:Destroy()
+task.wait(0.7)
+dashCooldown = false
 end
 addFeature(movePage, "Forward Dash [Q]", false, doDash)
-
 -- ==========================================
--- CATEGORY 2: VISUALS (6 FEATURES)
+-- 2. PLAYER STATS (5 FEATURES)
+-- ==========================================
+addInputBox(playerPage, "Speed (e.g. 80)", "Set Speed", function(val)
+local num = tonumber(val)
+if num then
+customSpeedValue = num
+local _, hum = getChar()
+hum.WalkSpeed = num
+end
+end)
+addInputBox(playerPage, "JumpPower (e.g. 150)", "Set Jump", function(val)
+local num = tonumber(val)
+if num then
+local _, hum = getChar()
+hum.UseJumpPower = true
+hum.JumpPower = num
+end
+end)
+addFeature(playerPage, "Santa Speed (65)", true, function(state)
+states.Speed = state
+local _, hum = getChar()
+hum.WalkSpeed = state and 65 or 16
+end)
+addFeature(playerPage, "Super Jump (135)", true, function(state)
+states.SuperJump = state
+local _, hum = getChar()
+hum.UseJumpPower = true
+hum.JumpPower = state and 135 or 50
+end)
+addFeature(playerPage, "Reset Player Stats", false, function()
+local _, hum = getChar()
+hum.WalkSpeed = 16
+hum.JumpPower = 50
+camera.FieldOfView = 70
+end)
+-- ==========================================
+-- 3. VISUALS (6 FEATURES)
 -- ==========================================
 addFeature(visualPage, "Player Scanner (ESP)", true, function(state)
-	states.Highlight = state
-	for _, p in ipairs(Players:GetPlayers()) do
-		if p ~= player and p.Character then
-		local existing = p.Character:FindFirstChild("NexusHighlight")
+states.Highlight = state
+for _, p in ipairs(Players:GetPlayers()) do
+if p ~= player and p.Character then
+local existing = p.Character:FindFirstChild("NexusHighlight")
 if state and not existing then
 local hl = Instance.new("Highlight", p.Character)
 hl.Name = "NexusHighlight"
@@ -352,7 +437,32 @@ xraySaved = nil
 end
 end
 end)
-addFeature(visualPage, "Festive RGB Trail", true, function(state)
+addFeature(visualPage, "Eagle Zoom (FOV 25)", true, function(state)
+states.Zoom = state
+camera.FieldOfView = state and 25 or 70
+end)
+addFeature(visualPage, "Quake Pro FOV (115)", true, function(state)
+camera.FieldOfView = state and 115 or 70
+end)
+addFeature(visualPage, "Night Vision", true, function(state)
+states.NightVision = state
+if state then
+nightCC = Instance.new("ColorCorrectionEffect", Lighting)
+nightCC.TintColor = Color3.fromRGB(130, 255, 150)
+nightCC.Brightness = 0.25
+else
+if nightCC then nightCC:Destroy() nightCC = nil end
+end
+end)
+addFeature(visualPage, "Fullbright (No Shadows)", true, function(state)
+states.Fullbright = state
+Lighting.GlobalShadows = not state
+Lighting.Brightness = state and 3 or 1
+end)
+-- ==========================================
+-- 4. EFFECTS (4 FEATURES)
+-- ==========================================
+addFeature(effectsPage, "Festive RGB Trail", true, function(state)
 states.Trail = state
 local _, _, root = getChar()
 if state then
@@ -373,54 +483,32 @@ else
 if activeTrail then activeTrail:Destroy() activeTrail = nil end
 end
 end)
-addFeature(visualPage, "Eagle Zoom (FOV 25)", true, function(state)
-states.Zoom = state
-camera.FieldOfView = state and 25 or 70
-end)
-addFeature(visualPage, "Wide FOV (110)", true, function(state)
-camera.FieldOfView = state and 110 or 70
-end)
-addFeature(visualPage, "Night Vision", true, function(state)
-states.NightVision = state
+addFeature(effectsPage, "Golden Sparkles Aura", true, function(state)
+states.Sparkles = state
+local _, _, root = getChar()
 if state then
-nightCC = Instance.new("ColorCorrectionEffect", Lighting)
-nightCC.TintColor = Color3.fromRGB(130, 255, 150)
-nightCC.Brightness = 0.25
+activeSparkles = Instance.new("Sparkles", root)
+activeSparkles.SparkleColor = Color3.fromRGB(255, 215, 0)
 else
-if nightCC then nightCC:Destroy() nightCC = nil end
+if activeSparkles then activeSparkles:Destroy() activeSparkles = nil end
 end
 end)
--- ==========================================
--- CATEGORY 3: CHARACTER (5 FEATURES)
--- ==========================================
-addFeature(charPage, "Invisibility (Stealth)", true, function(state)
-states.Invisible = state
-local char = getChar()
-for _, item in ipairs(char:GetDescendants()) do
-if (item:IsA("BasePart") or item:IsA("Decal")) and item.Name ~= "HumanoidRootPart" then
-item.Transparency = state and 1 or 0
-end
-end
-end)
-addFeature(charPage, "Giant Character (2x)", true, function(state)
-local _, hum = getChar()
-for _, sName in ipairs({"BodyHeightScale", "BodyWidthScale", "BodyDepthScale", "HeadScale"}) do
-local val = hum:FindFirstChild(sName)
-if val then val.Value = state and 2 or 1 end
+addFeature(effectsPage, "Xmas Fire Aura", true, function(state)
+states.FireAura = state
+local _, _, root = getChar()
+if state then
+activeFire = Instance.new("Fire", root)
+activeFire.Color = Color3.fromRGB(255, 40, 40)
+activeFire.SecondaryColor = Color3.fromRGB(40, 255, 80)
+else
+if activeFire then activeFire:Destroy() activeFire = nil end
 end
 end)
-addFeature(charPage, "Tiny Ant Size (0.4x)", true, function(state)
-local _, hum = getChar()
-for _, sName in ipairs({"BodyHeightScale", "BodyWidthScale", "BodyDepthScale", "HeadScale"}) do
-local val = hum:FindFirstChild(sName)
-if val then val.Value = state and 0.4 or 1 end
-end
-end)
-addFeature(charPage, "Neon Rainbow Body", true, function(state)
+addFeature(effectsPage, "Neon Rainbow Body", true, function(state)
 states.NeonBody = state
 local char = getChar()
 if state then
-neonLoop = task.spawn(function()
+task.spawn(function()
 local hue = 0
 while states.NeonBody do
 hue = (hue + 0.02) % 1
@@ -436,12 +524,43 @@ end
 end)
 end
 end)
-addFeature(charPage, "Sit Anywhere", false, function()
+-- ==========================================
+-- 5. CHARACTER (5 FEATURES)
+-- ==========================================
+addFeature(charPage, "Invisibility (Stealth)", true, function(state)
+states.Invisible = state
+local char = getChar()
+for _, item in ipairs(char:GetDescendants()) do
+if (item:IsA("BasePart") or item:IsA("Decal")) and item.Name ~= "HumanoidRootPart" then
+item.Transparency = state and 1 or 0
+end
+end
+end)
+addFeature(charPage, "Giant Character (2.2x)", true, function(state)
+local _, hum = getChar()
+for _, sName in ipairs({"BodyHeightScale", "BodyWidthScale", "BodyDepthScale", "HeadScale"}) do
+local val = hum:FindFirstChild(sName)
+if val then val.Value = state and 2.2 or 1 end
+end
+end)
+addFeature(charPage, "Tiny Ant Size (0.35x)", true, function(state)
+local _, hum = getChar()
+for _, sName in ipairs({"BodyHeightScale", "BodyWidthScale", "BodyDepthScale", "HeadScale"}) do
+local val = hum:FindFirstChild(sName)
+if val then val.Value = state and 0.35 or 1 end
+end
+end)
+addFeature(charPage, "Big Head Mode (3x)", true, function(state)
+local _, hum = getChar()
+local headScale = hum:FindFirstChild("HeadScale")
+if headScale then headScale.Value = state and 3 or 1 end
+end)
+addFeature(charPage, "Sit / Stand Toggle", false, function()
 local _, hum = getChar()
 hum.Sit = not hum.Sit
 end)
 -- ==========================================
--- CATEGORY 4: TELEPORT (5 FEATURES)
+-- 6. TELEPORT (5 FEATURES)
 -- ==========================================
 local function doClickTP()
 if mouse.Target then
@@ -450,13 +569,13 @@ char:PivotTo(CFrame.new(mouse.Hit.Position + Vector3.new(0, 3, 0)))
 end
 end
 addFeature(tpPage, "Click Teleport [T]", false, doClickTP)
-addFeature(tpPage, "Teleport to Sky (+250)", false, function()
+addFeature(tpPage, "Teleport to Sky (+300)", false, function()
 local char, _, root = getChar()
-char:PivotTo(root.CFrame + Vector3.new(0, 250, 0))
+char:PivotTo(root.CFrame + Vector3.new(0, 300, 0))
 end)
-addFeature(tpPage, "Step Forward (+25 Studs)", false, function()
+addFeature(tpPage, "Step Forward (+30 Studs)", false, function()
 local char, _, root = getChar()
-char:PivotTo(root.CFrame * CFrame.new(0, 0, -25))
+char:PivotTo(root.CFrame * CFrame.new(0, 0, -30))
 end)
 addFeature(tpPage, "Teleport to Random Player", false, function()
 local others = {}
@@ -476,31 +595,43 @@ local char = getChar()
 char:PivotTo(CFrame.new(0, 50, 0))
 end)
 -- ==========================================
--- CATEGORY 5: WORLD & FUN (5 FEATURES)
+-- 7. WORLD (5 FEATURES)
 -- ==========================================
-addFeature(worldPage, "Moon Gravity", true, function(state)
+addFeature(worldPage, "Moon Gravity (45)", true, function(state)
 states.LowGravity = state
 workspace.Gravity = state and 45 or 196.2
 end)
-addFeature(worldPage, "Crazy Spin", true, function(state)
+addFeature(worldPage, "Zero Gravity (10)", true, function(state)
+workspace.Gravity = state and 10 or 196.2
+end)
+addFeature(worldPage, "Anti-Void Safety", true, function(state)
+states.AntiFall = state
+end)
+addFeature(worldPage, "Force Day Time (12:00)", false, function()
+Lighting.ClockTime = 12
+end)
+addFeature(worldPage, "Force Midnight (00:00)", false, function()
+Lighting.ClockTime = 0
+end)
+-- ==========================================
+-- 8. FUN & TROLL (4 FEATURES)
+-- ==========================================
+addFeature(funPage, "Crazy Spin", true, function(state)
 states.Spin = state
 local _, _, root = getChar()
 if state then
 spinBav = Instance.new("BodyAngularVelocity", root)
 spinBav.MaxTorque = Vector3.new(0, 1e5, 0)
-spinBav.AngularVelocity = Vector3.new(0, 28, 0)
+spinBav.AngularVelocity = Vector3.new(0, 30, 0)
 else
 if spinBav then spinBav:Destroy() spinBav = nil end
 end
 end)
-addFeature(worldPage, "Anti-Void Safety", true, function(state)
-states.AntiFall = state
-end)
-addFeature(worldPage, "Xmas Disco Lighting", true, function(state)
+addFeature(funPage, "Xmas Disco Lighting", true, function(state)
 states.DiscoFog = state
 if state then
 discoLoop = task.spawn(function()
-while states.DiscoFog do
+while states.DiscoFog and screenGui.Parent do
 Lighting.Ambient = Color3.fromRGB(200, 30, 40)
 task.wait(0.45)
 if not states.DiscoFog then break end
@@ -513,8 +644,15 @@ else
 Lighting.Ambient = Color3.fromRGB(127, 127, 127)
 end
 end)
-addFeature(worldPage, "Force Day Time (12:00)", false, function()
-Lighting.ClockTime = 12
+addFeature(funPage, "Ragdoll / Trip", false, function()
+local _, hum = getChar()
+hum:ChangeState(Enum.HumanoidStateType.Physics)
+task.wait(2)
+hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+end)
+addFeature(funPage, "Launch Upward (+120)", false, function()
+local _, _, root = getChar()
+root.AssemblyLinearVelocity = Vector3.new(0, 120, 0)
 end)
 -- ==========================================
 -- LOOPS & KEYBINDS
@@ -562,6 +700,12 @@ end
 if states.SwimAir and hum then
 hum:ChangeState(Enum.HumanoidStateType.Swimming)
 end
+if states.SpiderClimb and root and hum then
+local ray = workspace:Raycast(root.Position, root.CFrame.LookVector * 3)
+if ray then
+root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 32, root.AssemblyLinearVelocity.Z)
+end
+end
 if states.AntiFall and root and root.Position.Y < -80 then
 char:PivotTo(CFrame.new(root.Position.X, 100, root.Position.Z))
 end
@@ -571,7 +715,7 @@ if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += camera.CFrame.LookVect
 if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= camera.CFrame.LookVector end
 if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += camera.CFrame.RightVector end
 if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= camera.CFrame.RightVector end
-bv.Velocity = dir * 70
+bv.Velocity = dir * 75
 bg.CFrame = camera.CFrame
 end
 end)

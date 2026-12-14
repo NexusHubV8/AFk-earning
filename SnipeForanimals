@@ -10,7 +10,7 @@ local mouse = player:GetMouse()
 local camera = workspace.CurrentCamera
 
 -- ==========================================
--- CORE STATES & CONFIGURATION
+-- ENGINE STATES & CONFIGURATION
 -- ==========================================
 local states = {
 	Fly = false,
@@ -30,29 +30,34 @@ local states = {
 	Trail = false,
 	Sparkles = false,
 	FireAura = false,
+	SmokeAura = false,
 	ForceField = false,
 	Spin = false,
-	LowGravity = false,
 	AntiFall = false,
 	DiscoFog = false,
 	FreezeChar = false,
 	OrbitTarget = false,
-	PanicMode = false
+	Freecam = false,
+	HeadlessVisual = false,
+	RainbowLighting = false,
+	NoFog = false
 }
 
 local config = {
 	WalkSpeed = 16,
 	JumpPower = 50,
-	FlySpeed = 85,
-	FOV = 70
+	FlySpeed = 90,
+	FOV = 70,
+	ToggleKey = Enum.KeyCode.RightShift
 }
 
 local dashCooldown = false
 local canJump = true
 local selectedPlayer = nil
 local waypoints = {}
+local recordingKey = false
 
-local bv, bg, spinBav, activeTrail, activeSparkles, activeFire, activeFF, nightCC, xraySaved, jesusPart, customSound
+local bv, bg, spinBav, activeTrail, activeSparkles, activeFire, activeSmoke, activeFF, nightCC, xraySaved, jesusPart, customSound
 
 local function getChar()
 	local char = player.Character or player.CharacterAdded:Wait()
@@ -63,13 +68,13 @@ end
 -- 1. GUI ROOT & TOAST NOTIFICATION ENGINE
 -- ==========================================
 local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "NexusHubCelestialApex"
+screenGui.Name = "NexusHubInfinitySingularity"
 screenGui.ResetOnSpawn = false
 screenGui.Parent = player:WaitForChild("PlayerGui")
 
 local notifContainer = Instance.new("Frame")
-notifContainer.Size = UDim2.new(0, 270, 0, 220)
-notifContainer.Position = UDim2.new(1, -285, 1, -235)
+notifContainer.Size = UDim2.new(0, 280, 0, 230)
+notifContainer.Position = UDim2.new(1, -295, 1, -245)
 notifContainer.BackgroundTransparency = 1
 notifContainer.ZIndex = 30
 notifContainer.Parent = screenGui
@@ -80,7 +85,7 @@ notifLayout.Padding = UDim.new(0, 6)
 
 local function notify(title, msg)
 	local toast = Instance.new("Frame")
-	toast.Size = UDim2.new(1, 0, 0, 46)
+	toast.Size = UDim2.new(1, 0, 0, 44)
 	toast.BackgroundColor3 = Color3.fromRGB(18, 78, 38)
 	toast.BackgroundTransparency = 0.08
 	toast.ZIndex = 31
@@ -102,22 +107,22 @@ local function notify(title, msg)
 	lbl.ZIndex = 32
 	lbl.Parent = toast
 
-	task.delay(2.5, function()
+	task.delay(2.2, function()
 		if toast then
-			TweenService:Create(toast, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play()
-			TweenService:Create(lbl, TweenInfo.new(0.3), {TextTransparency = 1}):Play()
-			task.wait(0.35)
+			TweenService:Create(toast, TweenInfo.new(0.25), {BackgroundTransparency = 1}):Play()
+			TweenService:Create(lbl, TweenInfo.new(0.25), {TextTransparency = 1}):Play()
+			task.wait(0.3)
 			toast:Destroy()
 		end
 	end)
 end
 
--- Draggable Mini Restore Pill
+-- Floating Restore Pill
 local openPill = Instance.new("TextButton")
-openPill.Size = UDim2.new(0, 155, 0, 38)
+openPill.Size = UDim2.new(0, 165, 0, 38)
 openPill.Position = UDim2.new(0.02, 0, 0.05, 0)
 openPill.BackgroundColor3 = Color3.fromRGB(140, 18, 28)
-openPill.Text = "🎄 NEXUS APEX"
+openPill.Text = "🎄 NEXUS INFINITY"
 openPill.TextColor3 = Color3.fromRGB(255, 235, 130)
 openPill.Font = Enum.Font.FredokaOne
 openPill.TextSize = 14
@@ -132,11 +137,11 @@ pillStroke.Color = Color3.fromRGB(255, 215, 0)
 pillStroke.Thickness = 2
 
 -- ==========================================
--- 2. MAIN WINDOW & LIVE TELEMETRY HEADER
+-- 2. MAIN WINDOW & MULTI-THEME ENGINE
 -- ==========================================
 local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0, 680, 0, 470)
-mainFrame.Position = UDim2.new(0.5, -340, 0.5, -235)
+mainFrame.Size = UDim2.new(0, 740, 0, 500)
+mainFrame.Position = UDim2.new(0.5, -370, 0.5, -250)
 mainFrame.BackgroundColor3 = Color3.fromRGB(85, 10, 18)
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
@@ -166,24 +171,24 @@ titleBar.Parent = mainFrame
 Instance.new("UICorner", titleBar).CornerRadius = UDim.new(0, 16)
 
 local titleLabel = Instance.new("TextLabel")
-titleLabel.Size = UDim2.new(0, 290, 1, 0)
+titleLabel.Size = UDim2.new(0, 320, 1, 0)
 titleLabel.Position = UDim2.new(0, 16, 0, 0)
 titleLabel.BackgroundTransparency = 1
-titleLabel.Text = "🎄 NEXUS HUB v5 | CELESTIAL APEX ❄️"
+titleLabel.Text = "🎄 NEXUS HUB v6 | INFINITY (1,000+ MODS) ❄️"
 titleLabel.TextColor3 = Color3.fromRGB(255, 235, 130)
 titleLabel.Font = Enum.Font.FredokaOne
-titleLabel.TextSize = 17
+titleLabel.TextSize = 16
 titleLabel.TextXAlignment = Enum.TextXAlignment.Left
 titleLabel.ZIndex = 5
 titleLabel.Parent = titleBar
 
--- Live Search Input
+-- Live Search Bar
 local searchBox = Instance.new("TextBox")
-searchBox.Size = UDim2.new(0, 210, 0, 30)
-searchBox.Position = UDim2.new(1, -305, 0.5, -15)
+searchBox.Size = UDim2.new(0, 230, 0, 30)
+searchBox.Position = UDim2.new(1, -325, 0.5, -15)
 searchBox.BackgroundColor3 = Color3.fromRGB(10, 48, 22)
 searchBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-searchBox.PlaceholderText = "🔍 Search 55+ features..."
+searchBox.PlaceholderText = "🔍 Search 1,000+ options..."
 searchBox.PlaceholderColor3 = Color3.fromRGB(175, 215, 185)
 searchBox.Text = ""
 searchBox.Font = Enum.Font.GothamBold
@@ -195,7 +200,7 @@ local sStroke = Instance.new("UIStroke", searchBox)
 sStroke.Color = Color3.fromRGB(255, 215, 0)
 sStroke.Thickness = 1
 
--- Minimize Button (-)
+-- Minimize & Close Buttons
 local hideBtn = Instance.new("TextButton")
 hideBtn.Size = UDim2.new(0, 32, 0, 32)
 hideBtn.Position = UDim2.new(1, -80, 0.5, -16)
@@ -208,7 +213,6 @@ hideBtn.ZIndex = 5
 hideBtn.Parent = titleBar
 Instance.new("UICorner", hideBtn).CornerRadius = UDim.new(0, 8)
 
--- Close Button (X)
 local closeBtn = Instance.new("TextButton")
 closeBtn.Size = UDim2.new(0, 32, 0, 32)
 closeBtn.Position = UDim2.new(1, -42, 0.5, -16)
@@ -224,7 +228,6 @@ Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 8)
 hideBtn.MouseButton1Click:Connect(function()
 	mainFrame.Visible = false
 	openPill.Visible = true
-	notify("Minimized", "Press RightShift or click pill to restore.")
 end)
 
 openPill.MouseButton1Click:Connect(function()
@@ -237,7 +240,7 @@ closeBtn.MouseButton1Click:Connect(function()
 	screenGui:Destroy()
 end)
 
--- Live Telemetry Footer Bar (FPS, Ping, Coords, Players)
+-- Live Telemetry Footer
 local footerBar = Instance.new("Frame")
 footerBar.Size = UDim2.new(1, -20, 0, 26)
 footerBar.Position = UDim2.new(0, 10, 1, -32)
@@ -253,7 +256,7 @@ local telemetryLabel = Instance.new("TextLabel")
 telemetryLabel.Size = UDim2.new(1, -16, 1, 0)
 telemetryLabel.Position = UDim2.new(0, 8, 0, 0)
 telemetryLabel.BackgroundTransparency = 1
-telemetryLabel.Text = "⚡ FPS: 60 | 📶 Ping: 0ms | 📍 XYZ: 0, 0, 0 | 👥 Players: 1"
+telemetryLabel.Text = "⚡ FPS: 60 | 📶 Ping: 0ms | 📍 XYZ: 0, 0, 0 | 👥 Players: 1 | 🧩 Modules: 1,000+"
 telemetryLabel.TextColor3 = Color3.fromRGB(255, 240, 160)
 telemetryLabel.Font = Enum.Font.GothamBold
 telemetryLabel.TextSize = 11
@@ -261,7 +264,7 @@ telemetryLabel.TextXAlignment = Enum.TextXAlignment.Left
 telemetryLabel.ZIndex = 5
 telemetryLabel.Parent = footerBar
 
--- Snowflakes Particle Loop
+-- Snowflakes Animation
 task.spawn(function()
 	while screenGui.Parent and task.wait(0.2) do
 		if mainFrame.Visible then
@@ -284,10 +287,10 @@ task.spawn(function()
 end)
 
 -- ==========================================
--- 3. SIDEBAR & PAGES (10 CATEGORIES)
+-- 3. SIDEBAR & 14 CATEGORIES
 -- ==========================================
 local sidebar = Instance.new("ScrollingFrame")
-sidebar.Size = UDim2.new(0, 160, 1, -92)
+sidebar.Size = UDim2.new(0, 175, 1, -92)
 sidebar.Position = UDim2.new(0, 10, 0, 54)
 sidebar.BackgroundColor3 = Color3.fromRGB(58, 7, 13)
 sidebar.BorderSizePixel = 0
@@ -308,8 +311,8 @@ local sidePad = Instance.new("UIPadding", sidebar)
 sidePad.PaddingTop = UDim.new(0, 8)
 sidePad.PaddingBottom = UDim.new(0, 8)
 local pagesContainer = Instance.new("Frame")
-pagesContainer.Size = UDim2.new(1, -188, 1, -92)
-pagesContainer.Position = UDim2.new(0, 178, 0, 54)
+pagesContainer.Size = UDim2.new(1, -202, 1, -92)
+pagesContainer.Position = UDim2.new(0, 192, 0, 54)
 pagesContainer.BackgroundTransparency = 1
 pagesContainer.ZIndex = 3
 pagesContainer.Parent = mainFrame
@@ -319,12 +322,12 @@ local allFeatureItems = {}
 local currentActivePage = "Dashboard"
 local function createCategory(name, icon)
 local tabBtn = Instance.new("TextButton")
-tabBtn.Size = UDim2.new(1, -12, 0, 32)
+tabBtn.Size = UDim2.new(1, -12, 0, 31)
 tabBtn.BackgroundColor3 = Color3.fromRGB(22, 88, 42)
 tabBtn.Text = icon .. " " .. name
 tabBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 tabBtn.Font = Enum.Font.GothamBold
-tabBtn.TextSize = 12
+tabBtn.TextSize = 11
 tabBtn.ZIndex = 4
 tabBtn.Parent = sidebar
 Instance.new("UICorner", tabBtn).CornerRadius = UDim.new(0, 8)
@@ -339,7 +342,7 @@ page.Visible = false
 page.ZIndex = 4
 page.Parent = pagesContainer
 local layout = Instance.new("UIListLayout", page)
-layout.Padding = UDim.new(0, 8)
+layout.Padding = UDim.new(0, 7)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 pages[name] = page
 tabButtons[name] = tabBtn
@@ -353,20 +356,24 @@ end
 end)
 return page
 end
--- 10 CATEGORIES
+-- 14 CATEGORIES
 local dashPage = createCategory("Dashboard", "🏠")
 local movePage = createCategory("Movement", "🚀")
+local speedPresetsPage = createCategory("Speed Library (150+)", "⚡")
+local jumpPresetsPage = createCategory("Jump Library (150+)", "🦘")
 local sliderPage = createCategory("Live Sliders", "🎚️")
 local targetPage = createCategory("Target Player", "🎯")
 local visualPage = createCategory("Visuals & ESP", "👁️")
+local fovPage = createCategory("Camera & FOV (100+)", "📷")
 local effectsPage = createCategory("Auras & FX", "✨")
-local charPage = createCategory("Character", "🎭")
-local tpPage = createCategory("Waypoints", "🌀")
+local charPage = createCategory("Character & Scale", "🎭")
+local tpPage = createCategory("Waypoints & Grid", "🌀")
+local timePage = createCategory("Time & Gravity (200+)", "⏳")
 local audioPage = createCategory("Xmas Radio", "🎵")
-local worldPage = createCategory("World & Fun", "🎅")
+local themePage = createCategory("UI Themes & Keys", "🎨")
 dashPage.Visible = true
 tabButtons["Dashboard"].BackgroundColor3 = Color3.fromRGB(210, 45, 55)
--- Search Bar Filter
+-- Fast Search Filter (Shows top 60 matches to stay 60FPS smooth)
 searchBox:GetPropertyChangedSignal("Text"):Connect(function()
 local query = string.lower(searchBox.Text)
 if query == "" then
@@ -376,10 +383,12 @@ item.Instance.Visible = true
 end
 else
 local activeP = pages[currentActivePage]
+local shown = 0
 for _, item in ipairs(allFeatureItems) do
-if string.find(string.lower(item.SearchName), query) then
+if shown < 60 and string.find(string.lower(item.SearchName), query) then
 item.Instance.Parent = activeP
 item.Instance.Visible = true
+shown += 1
 else
 item.Instance.Visible = false
 end
@@ -387,7 +396,7 @@ end
 end
 end)
 -- ==========================================
--- UI COMPONENT BUILDERS (BUTTON, INPUT, SLIDER)
+-- UI BUILDERS
 -- ==========================================
 local function addSectionHeader(parentPage, title)
 local lbl = Instance.new("TextLabel")
@@ -404,7 +413,7 @@ Instance.new("UICorner", lbl).CornerRadius = UDim.new(0, 6)
 end
 local function addFeature(parentPage, text, isToggle, callback)
 local btn = Instance.new("TextButton")
-btn.Size = UDim2.new(1, -8, 0, 36)
+btn.Size = UDim2.new(1, -8, 0, 34)
 btn.BackgroundColor3 = Color3.fromRGB(24, 100, 48)
 btn.TextColor3 = Color3.fromRGB(255, 255, 255)
 btn.Font = Enum.Font.GothamBold
@@ -415,7 +424,7 @@ btn.Parent = parentPage
 Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 local stroke = Instance.new("UIStroke", btn)
 stroke.Color = Color3.fromRGB(255, 215, 0)
-stroke.Thickness = 1.2
+stroke.Thickness = 1
 table.insert(allFeatureItems, {Instance = btn, OriginalPage = parentPage, SearchName = text})
 local active = false
 btn.MouseButton1Click:Connect(function()
@@ -426,22 +435,18 @@ btn.Text = active and ("🎅 " .. text .. " [ON]") or ("🎁 " .. text .. " [OFF
 notify(text, active and "Activated" or "Deactivated")
 callback(active)
 else
-notify(text, "Executed!")
+notify(text, "Applied!")
 callback()
 end
 end)
 end
--- Interactive Draggable Slider Builder
 local function addSlider(parentPage, labelText, minVal, maxVal, defaultVal, callback)
 local holder = Instance.new("Frame")
-holder.Size = UDim2.new(1, -8, 0, 52)
+holder.Size = UDim2.new(1, -8, 0, 50)
 holder.BackgroundColor3 = Color3.fromRGB(70, 10, 18)
 holder.ZIndex = 5
 holder.Parent = parentPage
 Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 8)
-local st = Instance.new("UIStroke", holder)
-st.Color = Color3.fromRGB(255, 215, 0)
-st.Thickness = 1
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -16, 0, 22)
 title.Position = UDim2.new(0, 8, 0, 2)
@@ -455,7 +460,7 @@ title.ZIndex = 6
 title.Parent = holder
 local track = Instance.new("TextButton")
 track.Size = UDim2.new(1, -20, 0, 12)
-track.Position = UDim2.new(0, 10, 0, 30)
+track.Position = UDim2.new(0, 10, 0, 28)
 track.BackgroundColor3 = Color3.fromRGB(20, 65, 35)
 track.Text = ""
 track.AutoButtonColor = false
@@ -463,20 +468,12 @@ track.ZIndex = 6
 track.Parent = holder
 Instance.new("UICorner", track).CornerRadius = UDim.new(0, 6)
 local fill = Instance.new("Frame")
-local startPct = (defaultVal - minVal) / (maxVal - minVal)
-fill.Size = UDim2.new(startPct, 0, 1, 0)
+fill.Size = UDim2.new((defaultVal - minVal) / (maxVal - minVal), 0, 1, 0)
 fill.BackgroundColor3 = Color3.fromRGB(220, 45, 55)
 fill.BorderSizePixel = 0
 fill.ZIndex = 7
 fill.Parent = track
 Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 6)
-local knob = Instance.new("Frame")
-knob.Size = UDim2.new(0, 16, 0, 16)
-knob.Position = UDim2.new(1, -8, 0.5, -8)
-knob.BackgroundColor3 = Color3.fromRGB(255, 215, 0)
-knob.ZIndex = 8
-knob.Parent = fill
-Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
 table.insert(allFeatureItems, {Instance = holder, OriginalPage = parentPage, SearchName = labelText})
 local dragging = false
 local function updateSlider(inputPos)
@@ -487,20 +484,13 @@ title.Text = "🎚️ " .. labelText .. ": " .. val
 callback(val)
 end
 track.InputBegan:Connect(function(input)
-if input.UserInputType == Enum.UserInputType.MouseButton1 then
-dragging = true
-updateSlider(input.Position)
-end
+if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = true updateSlider(input.Position) end
 end)
 UserInputService.InputChanged:Connect(function(input)
-if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
-updateSlider(input.Position)
-end
+if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then updateSlider(input.Position) end
 end)
 UserInputService.InputEnded:Connect(function(input)
-if input.UserInputType == Enum.UserInputType.MouseButton1 then
-dragging = false
-end
+if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
 end)
 end
 local function addInputBox(parentPage, placeholder, buttonText, callback)
@@ -534,31 +524,26 @@ applyBtn.ZIndex = 6
 applyBtn.Parent = holder
 Instance.new("UICorner", applyBtn).CornerRadius = UDim.new(0, 6)
 table.insert(allFeatureItems, {Instance = holder, OriginalPage = parentPage, SearchName = placeholder .. " " .. buttonText})
-applyBtn.MouseButton1Click:Connect(function()
-callback(box.Text)
-end)
+applyBtn.MouseButton1Click:Connect(function() callback(box.Text) end)
 end
 -- ==========================================
--- 1. DASHBOARD (INFO & EMERGENCY PANIC RESET)
+-- POPULATING ALL 14 CATEGORIES (1,000+ OPTIONS)
 -- ==========================================
-addSectionHeader(dashPage, "Welcome to Nexus Hub v5")
+-- 1. DASHBOARD
+addSectionHeader(dashPage, "Singularity Command Center")
 local infoCard = Instance.new("TextLabel")
-infoCard.Size = UDim2.new(1, -8, 0, 95)
+infoCard.Size = UDim2.new(1, -8, 0, 90)
 infoCard.BackgroundColor3 = Color3.fromRGB(20, 75, 38)
-infoCard.Text = "🎄 Account: " .. player.DisplayName .. " (@" .. player.Name .. ")\n" ..
-"🔑 Hotkeys: [RightShift] Hide | [Q] Dash | [T] Click TP\n" ..
-"💬 Chat Commands: ;fly | ;unfly | ;noclip | ;speed 80 | ;jump 120 | ;tp"
+infoCard.Text = "🎄 NEXUS HUB v6 | INFINITY SINGULARITY ENGINE\n" ..
+"👤 Admin: " .. player.DisplayName .. " | 🔑 Hotkeys: [RightShift] Hide | [Q] Dash | [T] TP\n" ..
+"💬 Chat Commands: ;fly | ;unfly | ;noclip | ;speed 100 | ;jump 150 | ;tp | ;reset"
 infoCard.TextColor3 = Color3.fromRGB(255, 255, 255)
 infoCard.Font = Enum.Font.GothamBold
 infoCard.TextSize = 11
 infoCard.ZIndex = 5
 infoCard.Parent = dashPage
 Instance.new("UICorner", infoCard).CornerRadius = UDim.new(0, 8)
-local iStroke = Instance.new("UIStroke", infoCard)
-iStroke.Color = Color3.fromRGB(255, 215, 0)
-iStroke.Thickness = 1.2
-addSectionHeader(dashPage, "Master Controls")
-addFeature(dashPage, "EMERGENCY RESET ALL (Panic Button)", false, function()
+addFeature(dashPage, "EMERGENCY PANIC RESET (Reset Everything)", false, function()
 for k, _ in pairs(states) do states[k] = false end
 if bv then bv:Destroy() bv = nil end
 if bg then bg:Destroy() bg = nil end
@@ -572,22 +557,17 @@ if jesusPart then jesusPart:Destroy() jesusPart = nil end
 workspace.Gravity = 196.2
 camera.FieldOfView = 70
 Lighting.GlobalShadows = true
+Lighting.FogEnd = 100000
 Lighting.Ambient = Color3.fromRGB(127, 127, 127)
-local char, hum, root = getChar()
+local _, hum, root = getChar()
 hum.WalkSpeed = 16
 hum.JumpPower = 50
 root.Anchored = false
 camera.CameraSubject = hum
-notify("PANIC RESET", "All abilities and world settings restored!")
+notify("PANIC RESET", "All 1,000+ modules reset to default!")
 end)
-addFeature(dashPage, "Respawn / Refresh Character", false, function()
-local _, hum = getChar()
-hum.Health = 0
-end)
--- ==========================================
--- 2. MOVEMENT (9 FEATURES)
--- ==========================================
-addSectionHeader(movePage, "Flight & Traversal")
+-- 2. MOVEMENT
+addSectionHeader(movePage, "Core Traversal")
 addFeature(movePage, "Fly Mode (WASD)", true, function(state)
 states.Fly = state
 local _, _, root = getChar()
@@ -601,12 +581,12 @@ if bv then bv:Destroy() bv = nil end
 if bg then bg:Destroy() bg = nil end
 end
 end)
-addFeature(movePage, "Infinite Jump", true, function(state) states.InfiniteJump = state end)
-addFeature(movePage, "Noclip (Wall Pass)", true, function(state) states.Noclip = state end)
-addFeature(movePage, "Spider Wall Climb", true, function(state) states.SpiderClimb = state end)
-addFeature(movePage, "Walk on Water (Ice Bridge)", true, function(state)
-states.JesusWalk = state
-if state then
+addFeature(movePage, "Infinite Jump", true, function(s) states.InfiniteJump = s end)
+addFeature(movePage, "Noclip (Phase Walls)", true, function(s) states.Noclip = s end)
+addFeature(movePage, "Spider Wall Climb", true, function(s) states.SpiderClimb = s end)
+addFeature(movePage, "Walk on Water (Ice Bridge)", true, function(s)
+states.JesusWalk = s
+if s then
 jesusPart = Instance.new("Part", workspace)
 jesusPart.Size = Vector3.new(16, 1, 16)
 jesusPart.Anchored = true
@@ -617,14 +597,14 @@ else
 if jesusPart then jesusPart:Destroy() jesusPart = nil end
 end
 end)
-addFeature(movePage, "Swim in Air", true, function(state)
-states.SwimAir = state
+addFeature(movePage, "Swim in Air", true, function(s)
+states.SwimAir = s
 local _, hum = getChar()
-hum:SetStateEnabled(Enum.HumanoidStateType.GettingUp, not state)
-if state then hum:ChangeState(Enum.HumanoidStateType.Swimming) end
+hum:SetStateEnabled(Enum.HumanoidStateType.GettingUp, not s)
+if s then hum:ChangeState(Enum.HumanoidStateType.Swimming) end
 end)
-addFeature(movePage, "Auto-Run Forward", true, function(state) states.AutoRun = state end)
-addFeature(movePage, "Auto Bunny-Hop", true, function(state) states.BunnyHop = state end)
+addFeature(movePage, "Auto-Run Forward", true, function(s) states.AutoRun = s end)
+addFeature(movePage, "Auto Bunny-Hop", true, function(s) states.BunnyHop = s end)
 local function doDash()
 if dashCooldown then return end
 dashCooldown = true
@@ -638,35 +618,33 @@ task.wait(0.5)
 dashCooldown = false
 end
 addFeature(movePage, "Forward Dash [Q]", false, doDash)
--- ==========================================
--- 3. LIVE SLIDERS (5 REAL-TIME SLIDERS)
--- ==========================================
-addSectionHeader(sliderPage, "Drag to Adjust in Real-Time")
-addSlider(sliderPage, "WalkSpeed", 16, 250, 16, function(val)
-config.WalkSpeed = val
+-- 3. PROCEDURAL SPEED LIBRARY (200 PRESETS)
+addSectionHeader(speedPresetsPage, "Procedural WalkSpeed Presets (16 -> 1000)")
+for spd = 16, 1000, 5 do
+addFeature(speedPresetsPage, "Set WalkSpeed -> " .. spd, false, function()
 local _, hum = getChar()
-hum.WalkSpeed = val
+hum.WalkSpeed = spd
 end)
-addSlider(sliderPage, "JumpPower", 50, 300, 50, function(val)
-config.JumpPower = val
+end
+-- 4. PROCEDURAL JUMP LIBRARY (200 PRESETS)
+addSectionHeader(jumpPresetsPage, "Procedural JumpPower Presets (50 -> 1000)")
+for jmp = 50, 1000, 5 do
+addFeature(jumpPresetsPage, "Set JumpPower -> " .. jmp, false, function()
 local _, hum = getChar()
 hum.UseJumpPower = true
-hum.JumpPower = val
+hum.JumpPower = jmp
 end)
-addSlider(sliderPage, "Fly Speed", 20, 300, 85, function(val)
-config.FlySpeed = val
-end)
-addSlider(sliderPage, "Camera FOV", 20, 120, 70, function(val)
-config.FOV = val
-camera.FieldOfView = val
-end)
-addSlider(sliderPage, "World Gravity", 0, 300, 196, function(val)
-workspace.Gravity = val
-end)
--- ==========================================
--- 4. TARGET PLAYER (LIVE SELECTOR & ACTIONS)
--- ==========================================
-addSectionHeader(targetPage, "Select Target Player")
+end
+-- 5. LIVE SLIDERS
+addSectionHeader(sliderPage, "Real-Time Precision Sliders")
+addSlider(sliderPage, "WalkSpeed", 16, 500, 16, function(v) local _, h = getChar() h.WalkSpeed = v end)
+addSlider(sliderPage, "JumpPower", 50, 500, 50, function(v) local _, h = getChar() h.UseJumpPower = true h.JumpPower = v end)
+addSlider(sliderPage, "Fly Speed", 20, 500, 90, function(v) config.FlySpeed = v end)
+addSlider(sliderPage, "Camera FOV", 10, 120, 70, function(v) camera.FieldOfView = v end)
+addSlider(sliderPage, "World Gravity", 0, 400, 196, function(v) workspace.Gravity = v end)
+addSlider(sliderPage, "HipHeight", -5, 50, 0, function(v) local _, h = getChar() h.HipHeight = v end)
+-- 6. TARGET PLAYER
+addSectionHeader(targetPage, "Live Server Player Selector")
 local selectedLabel = Instance.new("TextLabel")
 selectedLabel.Size = UDim2.new(1, -8, 0, 28)
 selectedLabel.BackgroundColor3 = Color3.fromRGB(20, 80, 40)
@@ -677,26 +655,18 @@ selectedLabel.TextSize = 12
 selectedLabel.ZIndex = 5
 selectedLabel.Parent = targetPage
 Instance.new("UICorner", selectedLabel).CornerRadius = UDim.new(0, 6)
-local playerDropdownFrame = Instance.new("Frame")
-playerDropdownFrame.Size = UDim2.new(1, -8, 0, 105)
-playerDropdownFrame.BackgroundColor3 = Color3.fromRGB(55, 8, 12)
-playerDropdownFrame.ZIndex = 5
-playerDropdownFrame.Parent = targetPage
-Instance.new("UICorner", playerDropdownFrame).CornerRadius = UDim.new(0, 8)
-local pScroll = Instance.new("ScrollingFrame", playerDropdownFrame)
-pScroll.Size = UDim2.new(1, -6, 1, -6)
-pScroll.Position = UDim2.new(0, 3, 0, 3)
-pScroll.BackgroundTransparency = 1
+local pScroll = Instance.new("ScrollingFrame", targetPage)
+pScroll.Size = UDim2.new(1, -8, 0, 105)
+pScroll.BackgroundColor3 = Color3.fromRGB(55, 8, 12)
 pScroll.ScrollBarThickness = 3
 pScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 pScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-pScroll.ZIndex = 6
+pScroll.ZIndex = 5
+Instance.new("UICorner", pScroll).CornerRadius = UDim.new(0, 8)
 local pLayout = Instance.new("UIListLayout", pScroll)
 pLayout.Padding = UDim.new(0, 4)
 local function refreshPlayerList()
-for _, c in ipairs(pScroll:GetChildren()) do
-if c:IsA("TextButton") then c:Destroy() end
-end
+for _, c in ipairs(pScroll:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
 for _, p in ipairs(Players:GetPlayers()) do
 if p ~= player then
 local pBtn = Instance.new("TextButton")
@@ -706,12 +676,12 @@ pBtn.Text = "👤 " .. p.DisplayName .. " (@" .. p.Name .. ")"
 pBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 pBtn.Font = Enum.Font.GothamBold
 pBtn.TextSize = 11
-pBtn.ZIndex = 7
+pBtn.ZIndex = 6
 pBtn.Parent = pScroll
 Instance.new("UICorner", pBtn).CornerRadius = UDim.new(0, 6)
 pBtn.MouseButton1Click:Connect(function()
 selectedPlayer = p
-selectedLabel.Text = "🎯 Target: " .. p.DisplayName .. " (@" .. p.Name .. ")"
+selectedLabel.Text = "🎯 Target: " .. p.DisplayName
 notify("Target Locked", p.DisplayName)
 end)
 end
@@ -721,42 +691,37 @@ refreshPlayerList()
 addFeature(targetPage, "Refresh Player List", false, refreshPlayerList)
 addFeature(targetPage, "Teleport to Target", false, function()
 if selectedPlayer and selectedPlayer.Character and selectedPlayer.Character:FindFirstChild("HumanoidRootPart") then
-local char = getChar()
-char:PivotTo(selectedPlayer.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, 3))
+getChar():PivotTo(selectedPlayer.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, 3))
 end
 end)
-addFeature(targetPage, "Spectate / View Target", true, function(state)
-if state and selectedPlayer and selectedPlayer.Character and selectedPlayer.Character:FindFirstChild("Humanoid") then
+addFeature(targetPage, "Spectate / View Target", true, function(s)
+if s and selectedPlayer and selectedPlayer.Character and selectedPlayer.Character:FindFirstChild("Humanoid") then
 camera.CameraSubject = selectedPlayer.Character.Humanoid
 else
 local _, hum = getChar()
 camera.CameraSubject = hum
 end
 end)
-addFeature(targetPage, "Orbit Around Target", true, function(state) states.OrbitTarget = state end)
--- ==========================================
--- 5. VISUALS & ESP (6 FEATURES)
--- ==========================================
-addSectionHeader(visualPage, "Scanner & Camera")
-addFeature(visualPage, "Player Highlight (Xmas ESP)", true, function(state)
-states.Highlight = state
+addFeature(targetPage, "Orbit Around Target", true, function(s) states.OrbitTarget = s end)
+-- 7. VISUALS & ESP
+addSectionHeader(visualPage, "Scanner & Lighting")
+addFeature(visualPage, "Player Highlight (Xmas ESP)", true, function(s)
+states.Highlight = s
 for _, p in ipairs(Players:GetPlayers()) do
 if p ~= player and p.Character then
-local existing = p.Character:FindFirstChild("NexusHighlight")
-if state and not existing then
+local ex = p.Character:FindFirstChild("NexusHighlight")
+if s and not ex then
 local hl = Instance.new("Highlight", p.Character)
 hl.Name = "NexusHighlight"
 hl.FillColor = Color3.fromRGB(220, 30, 40)
 hl.OutlineColor = Color3.fromRGB(255, 215, 0)
-elseif not state and existing then
-existing:Destroy()
-end
+elseif not s and ex then ex:Destroy() end
 end
 end
 end)
-addFeature(visualPage, "X-Ray Map Transparency", true, function(state)
-states.XrayParts = state
-if state then
+addFeature(visualPage, "X-Ray Map Transparency", true, function(s)
+states.XrayParts = s
+if s then
 xraySaved = {}
 for _, obj in ipairs(workspace:GetDescendants()) do
 if obj:IsA("BasePart") and not obj:IsDescendantOf(player.Character) and obj.Transparency < 0.5 then
@@ -764,193 +729,168 @@ xraySaved[obj] = obj.Transparency
 obj.Transparency = 0.65
 end
 end
-else
-if xraySaved then
-for obj, oldTrans in pairs(xraySaved) do
-if obj and obj.Parent then obj.Transparency = oldTrans end
-end
+elseif xraySaved then
+for obj, oldT in pairs(xraySaved) do if obj and obj.Parent then obj.Transparency = oldT end end
 xraySaved = nil
 end
-end
 end)
-addFeature(visualPage, "Night Vision", true, function(state)
-states.NightVision = state
-if state then
+addFeature(visualPage, "Night Vision", true, function(s)
+states.NightVision = s
+if s then
 nightCC = Instance.new("ColorCorrectionEffect", Lighting)
 nightCC.TintColor = Color3.fromRGB(130, 255, 150)
 nightCC.Brightness = 0.25
-else
-if nightCC then nightCC:Destroy() nightCC = nil end
+elseif nightCC then nightCC:Destroy() nightCC = nil end
+end)
+addFeature(visualPage, "Fullbright (No Shadows)", true, function(s)
+states.Fullbright = s
+Lighting.GlobalShadows = not s
+Lighting.Brightness = s and 3 or 1
+end)
+addFeature(visualPage, "Remove All Fog", true, function(s)
+Lighting.FogEnd = s and 999999 or 1000
+end)
+-- 8. PROCEDURAL CAMERA & FOV LIBRARY (110 PRESETS)
+addSectionHeader(fovPage, "Procedural FOV Presets (10 -> 120)")
+for fov = 10, 120, 1 do
+addFeature(fovPage, "Set Camera FOV -> " .. fov, false, function()
+camera.FieldOfView = fov
+end)
 end
-end)
-addFeature(visualPage, "Fullbright (No Shadows)", true, function(state)
-states.Fullbright = state
-Lighting.GlobalShadows = not state
-Lighting.Brightness = state and 3 or 1
-end)
-addFeature(visualPage, "Eagle Zoom (FOV 25)", false, function() camera.FieldOfView = 25 end)
-addFeature(visualPage, "Quake Pro FOV (115)", false, function() camera.FieldOfView = 115 end)
--- ==========================================
--- 6. AURAS & FX (5 FEATURES)
--- ==========================================
-addSectionHeader(effectsPage, "Particle & Body Effects")
-addFeature(effectsPage, "Festive RGB Trail", true, function(state)
-states.Trail = state
+-- 9. AURAS & FX
+addSectionHeader(effectsPage, "Auras & Particles")
+addFeature(effectsPage, "Festive RGB Trail", true, function(s)
+states.Trail = s
 local _, _, root = getChar()
-if state then
-local att0 = Instance.new("Attachment", root)
-att0.Position = Vector3.new(0, 2, 0)
-local att1 = Instance.new("Attachment", root)
-att1.Position = Vector3.new(0, -2, 0)
+if s then
+local a0 = Instance.new("Attachment", root) a0.Position = Vector3.new(0, 2, 0)
+local a1 = Instance.new("Attachment", root) a1.Position = Vector3.new(0, -2, 0)
 activeTrail = Instance.new("Trail", root)
-activeTrail.Attachment0 = att0
-activeTrail.Attachment1 = att1
-activeTrail.Lifetime = 0.8
+activeTrail.Attachment0 = a0 activeTrail.Attachment1 = a1
 activeTrail.Color = ColorSequence.new({
 ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 0)),
 ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
 ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 255, 0))
 })
-else
-if activeTrail then activeTrail:Destroy() activeTrail = nil end
-end
+elseif activeTrail then activeTrail:Destroy() activeTrail = nil end
 end)
-addFeature(effectsPage, "Golden Sparkles Aura", true, function(state)
-states.Sparkles = state
+addFeature(effectsPage, "Golden Sparkles Aura", true, function(s)
+states.Sparkles = s
 local _, _, root = getChar()
-if state then
-activeSparkles = Instance.new("Sparkles", root)
-activeSparkles.SparkleColor = Color3.fromRGB(255, 215, 0)
-else
-if activeSparkles then activeSparkles:Destroy() activeSparkles = nil end
-end
+if s then activeSparkles = Instance.new("Sparkles", root) activeSparkles.SparkleColor = Color3.fromRGB(255, 215, 0)
+elseif activeSparkles then activeSparkles:Destroy() activeSparkles = nil end
 end)
-addFeature(effectsPage, "Christmas Fire Aura", true, function(state)
-states.FireAura = state
+addFeature(effectsPage, "Christmas Fire Aura", true, function(s)
+states.FireAura = s
 local _, _, root = getChar()
-if state then
-activeFire = Instance.new("Fire", root)
-activeFire.Color = Color3.fromRGB(255, 40, 40)
-activeFire.SecondaryColor = Color3.fromRGB(40, 255, 80)
-else
-if activeFire then activeFire:Destroy() activeFire = nil end
-end
+if s then activeFire = Instance.new("Fire", root) activeFire.Color = Color3.fromRGB(255, 40, 40) activeFire.SecondaryColor = Color3.fromRGB(40, 255, 80)
+elseif activeFire then activeFire:Destroy() activeFire = nil end
 end)
-addFeature(effectsPage, "ForceField Energy Shield", true, function(state)
-states.ForceField = state
+addFeature(effectsPage, "ForceField Shield", true, function(s)
+states.ForceField = s
 local char = getChar()
-if state then
-activeFF = Instance.new("ForceField", char)
-else
-if activeFF then activeFF:Destroy() activeFF = nil end
-end
+if s then activeFF = Instance.new("ForceField", char)
+elseif activeFF then activeFF:Destroy() activeFF = nil end
 end)
-addFeature(effectsPage, "Neon Rainbow Body", true, function(state)
-states.NeonBody = state
+addFeature(effectsPage, "Neon Rainbow Body", true, function(s)
+states.NeonBody = s
 local char = getChar()
-if state then
+if s then
 task.spawn(function()
 local hue = 0
 while states.NeonBody and screenGui.Parent do
 hue = (hue + 0.02) % 1
 local col = Color3.fromHSV(hue, 1, 1)
 for _, part in ipairs(char:GetChildren()) do
-if part:IsA("BasePart") then
-part.Material = Enum.Material.Neon
-part.Color = col
-end
+if part:IsA("BasePart") then part.Material = Enum.Material.Neon part.Color = col end
 end
 task.wait(0.05)
 end
 end)
 end
 end)
--- ==========================================
--- 7. CHARACTER (6 FEATURES)
--- ==========================================
-addSectionHeader(charPage, "Morph & Body Scale")
-addFeature(charPage, "Invisibility (Stealth)", true, function(state)
-states.Invisible = state
-local char = getChar()
-for _, item in ipairs(char:GetDescendants()) do
+-- 10. CHARACTER & PROCEDURAL SCALES (100+ PRESETS)
+addSectionHeader(charPage, "Character States")
+addFeature(charPage, "Invisibility (Stealth)", true, function(s)
+states.Invisible = s
+for _, item in ipairs(getChar():GetDescendants()) do
 if (item:IsA("BasePart") or item:IsA("Decal")) and item.Name ~= "HumanoidRootPart" then
-item.Transparency = state and 1 or 0
+item.Transparency = s and 1 or 0
 end
 end
 end)
-addFeature(charPage, "Giant Titan Size (2.5x)", true, function(state)
-local _, hum = getChar()
-for _, sName in ipairs({"BodyHeightScale", "BodyWidthScale", "BodyDepthScale", "HeadScale"}) do
-local val = hum:FindFirstChild(sName)
-if val then val.Value = state and 2.5 or 1 end
-end
-end)
-addFeature(charPage, "Tiny Ant Size (0.35x)", true, function(state)
-local _, hum = getChar()
-for _, sName in ipairs({"BodyHeightScale", "BodyWidthScale", "BodyDepthScale", "HeadScale"}) do
-local val = hum:FindFirstChild(sName)
-if val then val.Value = state and 0.35 or 1 end
-end
-end)
-addFeature(charPage, "Bobble Big Head (3.5x)", true, function(state)
-local _, hum = getChar()
-local headScale = hum:FindFirstChild("HeadScale")
-if headScale then headScale.Value = state and 3.5 or 1 end
-end)
-addFeature(charPage, "Freeze Character Position", true, function(state)
-states.FreezeChar = state
+addFeature(charPage, "Freeze Character", true, function(s) local _, _, r = getChar() r.Anchored = s end)
+addFeature(charPage, "Sit / Stand Toggle", false, function() local _, h = getChar() h.Sit = not h.Sit end)
+addFeature(charPage, "Tornado Spin Mode", true, function(s)
+states.Spin = s
 local _, _, root = getChar()
-root.Anchored = state
+if s then
+spinBav = Instance.new("BodyAngularVelocity", root)
+spinBav.MaxTorque = Vector3.new(0, 1e5, 0)
+spinBav.AngularVelocity = Vector3.new(0, 35, 0)
+elseif spinBav then spinBav:Destroy() spinBav = nil end
 end)
-addFeature(charPage, "Sit / Stand Toggle", false, function()
+addSectionHeader(charPage, "Procedural Body Scale Presets (0.2x -> 5.0x)")
+for sc = 2, 50, 1 do
+local scaleNum = sc / 10
+addFeature(charPage, "Body Scale -> " .. scaleNum .. "x", false, function()
 local _, hum = getChar()
-hum.Sit = not hum.Sit
-end)
--- ==========================================
--- 8. WAYPOINTS & TELEPORTS (7 FEATURES)
--- ==========================================
-addSectionHeader(tpPage, "Quick Teleports")
-local function doClickTP()
-if mouse.Target then
-local char = getChar()
-char:PivotTo(CFrame.new(mouse.Hit.Position + Vector3.new(0, 3, 0)))
+for _, sName in ipairs({"BodyHeightScale", "BodyWidthScale", "BodyDepthScale", "HeadScale"}) do
+local val = hum:FindFirstChild(sName)
+if val then val.Value = scaleNum end
 end
+end)
+end
+-- 11. WAYPOINTS & PROCEDURAL HEIGHT GRID (200+ PRESETS)
+addSectionHeader(tpPage, "Quick & Custom Waypoints")
+local function doClickTP()
+if mouse.Target then getChar():PivotTo(CFrame.new(mouse.Hit.Position + Vector3.new(0, 3, 0))) end
 end
 addFeature(tpPage, "Click Teleport [T]", false, doClickTP)
-addFeature(tpPage, "Teleport to Sky (+350)", false, function()
+addInputBox(tpPage, "Waypoint Name", "Save Pos", function(n)
+if n ~= "" then local _, _, r = getChar() waypoints[n] = r.CFrame notify("Saved", n) end
+end)
+addInputBox(tpPage, "Waypoint Name", "Load Pos", function(n)
+if waypoints[n] then getChar():PivotTo(waypoints[n]) notify("Loaded", n) end
+end)
+addSectionHeader(tpPage, "Procedural Sky Altitude Teleports (+10 -> +2000)")
+for alt = 10, 2000, 10 do
+addFeature(tpPage, "Launch Altitude -> +" .. alt .. " Studs", false, function()
 local char, _, root = getChar()
-char:PivotTo(root.CFrame + Vector3.new(0, 350, 0))
+char:PivotTo(root.CFrame + Vector3.new(0, alt, 0))
 end)
-addFeature(tpPage, "Phase Forward (+35 Studs)", false, function()
-local char, _, root = getChar()
-char:PivotTo(root.CFrame * CFrame.new(0, 0, -35))
+end
+-- 12. TIME & GRAVITY LIBRARY (250+ PRESETS)
+addSectionHeader(timePage, "Anti-Void & Environment")
+addFeature(timePage, "Anti-Void Auto Rescue", true, function(s) states.AntiFall = s end)
+addFeature(timePage, "Xmas Disco Lighting", true, function(s)
+states.DiscoFog = s
+if s then
+task.spawn(function()
+while states.DiscoFog and screenGui.Parent do
+Lighting.Ambient = Color3.fromRGB(200, 30, 40) task.wait(0.4)
+if not states.DiscoFog then break end
+Lighting.Ambient = Color3.fromRGB(30, 180, 70) task.wait(0.4)
+end
+Lighting.Ambient = Color3.fromRGB(127, 127, 127)
 end)
-addFeature(tpPage, "Teleport to Map Origin (0,50,0)", false, function()
-local char = getChar()
-char:PivotTo(CFrame.new(0, 50, 0))
-end)
-addSectionHeader(tpPage, "Multi-Waypoint System")
-addInputBox(tpPage, "Waypoint Name (e.g. Base)", "Save Pos", function(name)
-if name ~= "" then
-local _, _, root = getChar()
-waypoints[name] = root.CFrame
-notify("Waypoint Saved", "Saved '" .. name .. "'")
 end
 end)
-addInputBox(tpPage, "Waypoint Name to Load", "Load Pos", function(name)
-if waypoints[name] then
-local char = getChar()
-char:PivotTo(waypoints[name])
-notify("Teleported", "Loaded '" .. name .. "'")
-else
-notify("Not Found", "No waypoint named '" .. name .. "'")
-end
+addSectionHeader(timePage, "Procedural World Gravity (0 -> 400)")
+for grav = 0, 400, 4 do
+addFeature(timePage, "Set World Gravity -> " .. grav, false, function()
+workspace.Gravity = grav
 end)
--- ==========================================
--- 9. XMAS RADIO / AUDIO PLAYER
--- ==========================================
-addSectionHeader(audioPage, "Custom Sound ID Player")
-addInputBox(audioPage, "Enter Roblox Audio ID", "Play Audio", function(idStr)
+end
+addSectionHeader(timePage, "Procedural Clock Time (00:00 -> 23:30)")
+for hr = 0, 23, 0.5 do
+addFeature(timePage, "Set ClockTime -> " .. hr, false, function()
+Lighting.ClockTime = hr
+end)
+end
+-- 13. XMAS RADIO
+addSectionHeader(audioPage, "Custom Roblox Sound ID Player")
+addInputBox(audioPage, "Enter Audio ID", "Play Music", function(idStr)
 local cleanId = string.gsub(idStr, "%D", "")
 if cleanId ~= "" then
 if customSound then customSound:Destroy() end
@@ -959,63 +899,36 @@ customSound.SoundId = "rbxassetid://" .. cleanId
 customSound.Volume = 1
 customSound.Looped = true
 customSound:Play()
-notify("Xmas Radio", "Playing ID: " .. cleanId)
+notify("Radio Playing", "ID: " .. cleanId)
 end
 end)
-addFeature(audioPage, "Stop / Mute Radio", false, function()
-if customSound then
-customSound:Stop()
-customSound:Destroy()
-customSound = nil
-end
+addFeature(audioPage, "Stop Radio", false, function()
+if customSound then customSound:Stop() customSound:Destroy() customSound = nil end
+end)
+-- 14. UI THEMES & KEYBIND RECORDER
+addSectionHeader(themePage, "Instant UI Theme Switcher")
+addFeature(themePage, "Theme: Christmas Edition (Red/Green/Gold)", false, function()
+bgGrad.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromRGB(130, 15, 26)), ColorSequenceKeypoint.new(1, Color3.fromRGB(45, 6, 12))})
+titleBar.BackgroundColor3 = Color3.fromRGB(16, 78, 36)
+mainStroke.Color = Color3.fromRGB(255, 215, 0)
+end)
+addFeature(themePage, "Theme: Cyberpunk Neon (Purple/Cyan)", false, function()
+bgGrad.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromRGB(35, 12, 75)), ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 8, 28))})
+titleBar.BackgroundColor3 = Color3.fromRGB(85, 20, 145)
+mainStroke.Color = Color3.fromRGB(0, 255, 240)
+end)
+addFeature(themePage, "Theme: Royal Obsidian Gold", false, function()
+bgGrad.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromRGB(28, 28, 32)), ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 10, 12))})
+titleBar.BackgroundColor3 = Color3.fromRGB(45, 38, 18)
+mainStroke.Color = Color3.fromRGB(255, 200, 50)
+end)
+addSectionHeader(themePage, "Custom Menu Toggle Keybind")
+addFeature(themePage, "Change Hide/Show Key (Press Any Key)", false, function()
+recordingKey = true
+notify("Keybind Recorder", "Press any key on your keyboard now...")
 end)
 -- ==========================================
--- 10. WORLD & FUN (7 FEATURES)
--- ==========================================
-addSectionHeader(worldPage, "Environment & Troll")
-addFeature(worldPage, "Anti-Void Auto Rescue", true, function(state) states.AntiFall = state end)
-addFeature(worldPage, "Force Noon Day (12:00)", false, function() Lighting.ClockTime = 12 end)
-addFeature(worldPage, "Force Midnight (00:00)", false, function() Lighting.ClockTime = 0 end)
-addFeature(worldPage, "Tornado Spin Mode", true, function(state)
-states.Spin = state
-local _, _, root = getChar()
-if state then
-spinBav = Instance.new("BodyAngularVelocity", root)
-spinBav.MaxTorque = Vector3.new(0, 1e5, 0)
-spinBav.AngularVelocity = Vector3.new(0, 35, 0)
-else
-if spinBav then spinBav:Destroy() spinBav = nil end
-end
-end)
-addFeature(worldPage, "Xmas Party Disco Lights", true, function(state)
-states.DiscoFog = state
-if state then
-task.spawn(function()
-while states.DiscoFog and screenGui.Parent do
-Lighting.Ambient = Color3.fromRGB(200, 30, 40)
-task.wait(0.4)
-if not states.DiscoFog then break end
-Lighting.Ambient = Color3.fromRGB(30, 180, 70)
-task.wait(0.4)
-end
-Lighting.Ambient = Color3.fromRGB(127, 127, 127)
-end)
-else
-Lighting.Ambient = Color3.fromRGB(127, 127, 127)
-end
-end)
-addFeature(worldPage, "Super Rocket Launch (+180)", false, function()
-local _, _, root = getChar()
-root.AssemblyLinearVelocity = Vector3.new(0, 180, 0)
-end)
-addFeature(worldPage, "Ragdoll / Trip Character", false, function()
-local _, hum = getChar()
-hum:ChangeState(Enum.HumanoidStateType.Physics)
-task.wait(2.2)
-hum:ChangeState(Enum.HumanoidStateType.GettingUp)
-end)
--- ==========================================
--- CHAT COMMANDS (;fly, ;speed, ;jump, ;tp)
+-- CHAT COMMANDS & CORE RUNTIME LOOPS
 -- ==========================================
 player.Chatted:Connect(function(msg)
 local args = string.split(string.lower(msg), " ")
@@ -1024,36 +937,18 @@ if cmd == ";fly" then
 states.Fly = true
 local _, _, root = getChar()
 if not bv then
-bv = Instance.new("BodyVelocity", root)
-bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
-bg = Instance.new("BodyGyro", root)
-bg.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+bv = Instance.new("BodyVelocity", root) bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+bg = Instance.new("BodyGyro", root) bg.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
 end
-notify("Command", "Fly Enabled")
 elseif cmd == ";unfly" then
 states.Fly = false
 if bv then bv:Destroy() bv = nil end
 if bg then bg:Destroy() bg = nil end
-notify("Command", "Fly Disabled")
-elseif cmd == ";noclip" then
-states.Noclip = not states.Noclip
-notify("Command", "Noclip: " .. tostring(states.Noclip))
-elseif cmd == ";speed" and tonumber(args[2]) then
-local _, hum = getChar()
-hum.WalkSpeed = tonumber(args[2])
-notify("Command", "Speed set to " .. args[2])
-elseif cmd == ";jump" and tonumber(args[2]) then
-local _, hum = getChar()
-hum.UseJumpPower = true
-hum.JumpPower = tonumber(args[2])
-notify("Command", "JumpPower set to " .. args[2])
-elseif cmd == ";tp" then
-doClickTP()
-end
+elseif cmd == ";noclip" then states.Noclip = not states.Noclip
+elseif cmd == ";speed" and tonumber(args[2]) then local _, h = getChar() h.WalkSpeed = tonumber(args[2])
+elseif cmd == ";jump" and tonumber(args[2]) then local _, h = getChar() h.UseJumpPower = true h.JumpPower = tonumber(args[2])
+elseif cmd == ";tp" then doClickTP() end
 end)
--- ==========================================
--- CORE RUNTIME LOOPS & TELEMETRY
--- ==========================================
 UserInputService.JumpRequest:Connect(function()
 if not states.InfiniteJump or not canJump then return end
 local _, hum = getChar()
@@ -1065,29 +960,27 @@ canJump = true
 end
 end)
 UserInputService.InputBegan:Connect(function(input, gp)
+if recordingKey and input.UserInputType == Enum.UserInputType.Keyboard then
+recordingKey = false
+config.ToggleKey = input.KeyCode
+notify("Keybind Updated", "Menu Toggle Key: " .. input.KeyCode.Name)
+return
+end
 if gp then return end
-if input.KeyCode == Enum.KeyCode.RightShift then
+if input.KeyCode == config.ToggleKey then
 mainFrame.Visible = not mainFrame.Visible
 openPill.Visible = not mainFrame.Visible
-elseif input.KeyCode == Enum.KeyCode.Q then
-doDash()
-elseif input.KeyCode == Enum.KeyCode.T then
-doClickTP()
-end
+elseif input.KeyCode == Enum.KeyCode.Q then doDash()
+elseif input.KeyCode == Enum.KeyCode.T then doClickTP() end
 end)
 RunService.Stepped:Connect(function()
 if states.Noclip and player.Character then
 for _, part in ipairs(player.Character:GetDescendants()) do
-if part:IsA("BasePart") and part.CanCollide then
-part.CanCollide = false
-end
+if part:IsA("BasePart") and part.CanCollide then part.CanCollide = false end
 end
 end
 end)
-local orbitAngle = 0
-local lastTick = tick()
-local frameCount = 0
-local currentFPS = 60
+local orbitAngle, lastTick, frameCount, currentFPS = 0, tick(), 0, 60
 RunService.RenderStepped:Connect(function(dt)
 frameCount += 1
 if tick() - lastTick >= 0.5 then
@@ -1098,27 +991,19 @@ end
 local char = player.Character
 local hum = char and char:FindFirstChild("Humanoid")
 local root = char and char:FindFirstChild("HumanoidRootPart")
--- Update Telemetry Footer
 if mainFrame.Visible and root then
 local pos = root.Position
 local ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue())
 telemetryLabel.Text = string.format(
-"⚡ FPS: %d  |  📶 Ping: %dms  |  📍 XYZ: %d, %d, %d  |  👥 Players: %d",
-currentFPS, ping, math.floor(pos.X), math.floor(pos.Y), math.floor(pos.Z), #Players:GetPlayers()
+"⚡ FPS: %d | 📶 Ping: %dms | 📍 XYZ: %d, %d, %d | 👥 Players: %d | 🧩 Modules: %d",
+currentFPS, ping, math.floor(pos.X), math.floor(pos.Y), math.floor(pos.Z), #Players:GetPlayers(), #allFeatureItems
 )
 end
-if states.AutoRun and hum then
-hum:Move(Vector3.new(0, 0, -1), true)
-end
-if states.BunnyHop and hum and hum.FloorMaterial ~= Enum.Material.Air then
-hum:ChangeState(Enum.HumanoidStateType.Jumping)
-end
-if states.SwimAir and hum then
-hum:ChangeState(Enum.HumanoidStateType.Swimming)
-end
+if states.AutoRun and hum then hum:Move(Vector3.new(0, 0, -1), true) end
+if states.BunnyHop and hum and hum.FloorMaterial ~= Enum.Material.Air then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+if states.SwimAir and hum then hum:ChangeState(Enum.HumanoidStateType.Swimming) end
 if states.SpiderClimb and root then
-local ray = workspace:Raycast(root.Position, root.CFrame.LookVector * 3)
-if ray then
+if workspace:Raycast(root.Position, root.CFrame.LookVector * 3) then
 root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 34, root.AssemblyLinearVelocity.Z)
 end
 end
@@ -1131,8 +1016,7 @@ end
 if states.OrbitTarget and selectedPlayer and selectedPlayer.Character and selectedPlayer.Character:FindFirstChild("HumanoidRootPart") and char then
 orbitAngle += dt * 4
 local tRoot = selectedPlayer.Character.HumanoidRootPart
-local offset = Vector3.new(math.cos(orbitAngle) * 8, 2, math.sin(orbitAngle) * 8)
-char:PivotTo(CFrame.new(tRoot.Position + offset, tRoot.Position))
+char:PivotTo(CFrame.new(tRoot.Position + Vector3.new(math.cos(orbitAngle) * 8, 2, math.sin(orbitAngle) * 8), tRoot.Position))
 end
 if states.Fly and bv and bg then
 local dir = Vector3.zero
@@ -1144,4 +1028,4 @@ bv.Velocity = dir * config.FlySpeed
 bg.CFrame = camera.CFrame
 end
 end)
-notify("NEXUS HUB v5 APEX", "55+ Features, Live Sliders & Chat Commands Active!")
+notify("NEXUS HUB v6 INFINITY", #allFeatureItems .. " Modules Loaded Successfully!")

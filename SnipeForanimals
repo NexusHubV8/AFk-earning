@@ -1,1 +1,364 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local mouse = player:GetMouse()
+local camera = workspace.CurrentCamera
+
+-- STATE VARIABLES
+local states = {
+	Fly = false,
+	MultiJump = false,
+	Noclip = false,
+	Speed = false,
+	SuperJump = false,
+	Highlight = false,
+	Invisible = false,
+	LowGravity = false,
+	Zoom = false,
+	Trail = false,
+	Spin = false
+}
+
+local dashCooldown = false
+local canJump = true
+local bv, bg, spinBav, activeTrail
+
+-- GET CHARACTER HELPER
+local function getChar()
+	local char = player.Character or player.CharacterAdded:Wait()
+	return char, char:WaitForChild("Humanoid"), char:WaitForChild("HumanoidRootPart")
+end
+
+-- ==========================================
+-- 1. CHRISTMAS THEMED GUI SETUP
+-- ==========================================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "ChristmasControlHub"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 290, 0, 440)
+mainFrame.Position = UDim2.new(0.05, 0, 0.2, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(130, 15, 25) -- Christmas Red
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.ClipsDescendants = true
+mainFrame.Parent = screenGui
+
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 14)
+mainCorner.Parent = mainFrame
+
+local mainStroke = Instance.new("UIStroke")
+mainStroke.Color = Color3.fromRGB(255, 215, 0) -- Gold Border
+mainStroke.Thickness = 3
+mainStroke.Parent = mainFrame
+
+-- Title Bar
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 45)
+titleBar.BackgroundColor3 = Color3.fromRGB(20, 95, 45) -- Pine Green
+titleBar.BorderSizePixel = 0
+titleBar.ZIndex = 2
+titleBar.Parent = mainFrame
+
+local titleCorner = Instance.new("UICorner")
+titleCorner.CornerRadius = UDim.new(0, 14)
+titleCorner.Parent = titleBar
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, -45, 1, 0)
+titleLabel.Position = UDim2.new(0, 12, 0, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "🎄 Xmas Admin Panel ❄️"
+titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.Font = Enum.Font.FredokaOne
+titleLabel.TextSize = 18
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.ZIndex = 3
+titleLabel.Parent = titleBar
+
+-- Minimize Button
+local toggleGuiBtn = Instance.new("TextButton")
+toggleGuiBtn.Size = UDim2.new(0, 30, 0, 30)
+toggleGuiBtn.Position = UDim2.new(1, -38, 0.5, -15)
+toggleGuiBtn.BackgroundColor3 = Color3.fromRGB(180, 30, 40)
+toggleGuiBtn.Text = "-"
+toggleGuiBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleGuiBtn.Font = Enum.Font.FredokaOne
+toggleGuiBtn.TextSize = 20
+toggleGuiBtn.ZIndex = 3
+toggleGuiBtn.Parent = titleBar
+
+Instance.new("UICorner", toggleGuiBtn).CornerRadius = UDim.new(0, 8)
+
+local minimized = false
+toggleGuiBtn.MouseButton1Click:Connect(function()
+	minimized = not minimized
+	mainFrame:TweenSize(
+		minimized and UDim2.new(0, 290, 0, 45) or UDim2.new(0, 290, 0, 440),
+		Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.25, true
+	)
+	toggleGuiBtn.Text = minimized and "+" or "-"
+end)
+
+-- Falling Snowflakes Animation
+task.spawn(function()
+	while task.wait(0.25) do
+		if not minimized then
+			local snow = Instance.new("TextLabel")
+			snow.Size = UDim2.new(0, 16, 0, 16)
+			snow.Position = UDim2.new(math.random(), 0, -0.05, 0)
+			snow.BackgroundTransparency = 1
+			snow.Text = "❄️"
+			snow.TextTransparency = 0.4
+			snow.TextSize = math.random(10, 16)
+			snow.ZIndex = 1
+			snow.Parent = mainFrame
+			
+			snow:TweenPosition(
+				UDim2.new(snow.Position.X.Scale + (math.random(-10, 10)/100), 0, 1.05, 0),
+				Enum.EasingDirection.In, Enum.EasingStyle.Linear, math.random(3, 5), true,
+				function() snow:Destroy() end
+			)
+		end
+	end
+end)
+
+-- Scrolling Container
+local buttonContainer = Instance.new("ScrollingFrame")
+buttonContainer.Size = UDim2.new(1, -20, 1, -55)
+buttonContainer.Position = UDim2.new(0, 10, 0, 50)
+buttonContainer.BackgroundTransparency = 1
+buttonContainer.ScrollBarThickness = 5
+buttonContainer.ScrollBarImageColor3 = Color3.fromRGB(255, 215, 0)
+buttonContainer.AutomaticCanvasSize = Enum.AutomaticSize.Y
+buttonContainer.CanvasSize = UDim2.new(0, 0, 0, 0)
+buttonContainer.ZIndex = 2
+buttonContainer.Parent = mainFrame
+
+local listLayout = Instance.new("UIListLayout")
+listLayout.Padding = UDim.new(0, 8)
+listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+listLayout.Parent = buttonContainer
+
+-- Button Creator Helper
+local function createButton(text, isToggle, callback)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -8, 0, 38)
+	btn.BackgroundColor3 = Color3.fromRGB(30, 110, 55)
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 13
+	btn.Text = isToggle and ("🎁 " .. text .. " [OFF]") or ("✨ " .. text)
+	btn.ZIndex = 3
+	btn.Parent = buttonContainer
+	
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+	local stroke = Instance.new("UIStroke", btn)
+	stroke.Color = Color3.fromRGB(255, 215, 0)
+	stroke.Thickness = 1.5
+	
+	local active = false
+	btn.MouseButton1Click:Connect(function()
+		if isToggle then
+			active = not active
+			btn.BackgroundColor3 = active and Color3.fromRGB(200, 40, 50) or Color3.fromRGB(30, 110, 55)
+			btn.Text = active and ("🎅 " .. text .. " [ON]") or ("🎁 " .. text .. " [OFF]")
+			callback(active)
+		else
+			callback()
+		end
+	end)
+end
+
+-- ==========================================
+-- 2. FEATURES (13 ABILITIES)
+-- ==========================================
+
+-- 1. FLY
+createButton("Fly Mode", true, function(state)
+	states.Fly = state
+	local _, _, root = getChar()
+	if state then
+		bv = Instance.new("BodyVelocity", root)
+		bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+		bg = Instance.new("BodyGyro", root)
+		bg.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+	else
+		if bv then bv:Destroy() bv = nil end
+		if bg then bg:Destroy() bg = nil end
+	end
+end)
+
+-- 2. INFINITE / MULTI JUMP
+createButton("Infinite Jump", true, function(state)
+	states.MultiJump = state
+end)
+
+-- 3. NOCLIP
+createButton("Noclip (Wall Pass)", true, function(state)
+	states.Noclip = state
+end)
+
+-- 4. SUPER SPEED
+createButton("Santa Speed (48)", true, function(state)
+	states.Speed = state
+	local _, hum = getChar()
+	hum.WalkSpeed = state and 48 or 16
+end)
+
+-- 5. SUPER JUMP
+createButton("Super Jump (120)", true, function(state)
+	states.SuperJump = state
+	local _, hum = getChar()
+	hum.UseJumpPower = true
+	hum.JumpPower = state and 120 or 50
+end)
+
+-- 6. LOW GRAVITY
+createButton("Moon Gravity", true, function(state)
+	states.LowGravity = state
+	workspace.Gravity = state and 50 or 196.2
+end)
+
+-- 7. PLAYER HIGHLIGHT (ESP)
+createButton("Player Scanner", true, function(state)
+	states.Highlight = state
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= player and p.Character then
+			local existing = p.Character:FindFirstChild("XmasHighlight")
+			if state and not existing then
+				local hl = Instance.new("Highlight", p.Character)
+				hl.Name = "XmasHighlight"
+				hl.FillColor = Color3.fromRGB(220, 30, 40)
+				hl.OutlineColor = Color3.fromRGB(255, 215, 0)
+			elseif not state and existing then
+				existing:Destroy()
+			end
+		end
+	end
+end)
+
+-- 8. INVISIBILITY (LOCAL STEALTH)
+createButton("Invisibility", true, function(state)
+	states.Invisible = state
+	local char = getChar()
+	for _, item in ipairs(char:GetDescendants()) do
+		if (item:IsA("BasePart") or item:IsA("Decal")) and item.Name ~= "HumanoidRootPart" then
+			item.Transparency = state and 1 or 0
+		end
+	end
+end)
+
+-- 9. XMAS TRAIL EFFECT
+createButton("Festive Trail", true, function(state)
+	states.Trail = state
+	local _, _, root = getChar()
+	if state then
+		local att0 = Instance.new("Attachment", root)
+		att0.Position = Vector3.new(0, 2, 0)
+		local att1 = Instance.new("Attachment", root)
+		att1.Position = Vector3.new(0, -2, 0)
+		
+		activeTrail = Instance.new("Trail", root)
+		activeTrail.Attachment0 = att0
+		activeTrail.Attachment1 = att1
+		activeTrail.Lifetime = 0.8
+		activeTrail.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 0)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 255, 0))
+		})
+	else
+		if activeTrail then activeTrail:Destroy() activeTrail = nil end
+	end
+end)
+
+-- 10. SPIN MODE
+createButton("Crazy Spin", true, function(state)
+	states.Spin = state
+	local _, _, root = getChar()
+	if state then
+		spinBav = Instance.new("BodyAngularVelocity", root)
+		spinBav.MaxTorque = Vector3.new(0, 1e5, 0)
+		spinBav.AngularVelocity = Vector3.new(0, 25, 0)
+	else
+		if spinBav then spinBav:Destroy() spinBav = nil end
+	end
+end)
+
+-- 11. BINOCULAR ZOOM
+createButton("Eagle Zoom", true, function(state)
+	states.Zoom = state
+	camera.FieldOfView = state and 30 or 70
+end)
+
+-- 12. DASH (Q KEY)
+local function doDash()
+	if dashCooldown then return end
+	dashCooldown = true
+	local _, _, root = getChar()
+	local dashBv = Instance.new("BodyVelocity", root)
+	dashBv.MaxForce = Vector3.new(1e5, 0, 1e5)
+	dashBv.Velocity = root.CFrame.LookVector * 100
+	task.wait(0.2)
+	dashBv:Destroy()
+	task.wait(1)
+	dashCooldown = false
+end
+createButton("Forward Dash [Q]", false, doDash)
+
+-- 13. MOUSE TELEPORT (T KEY)
+local function doTeleport()
+	if mouse.Target then
+		local char = getChar()
+		char:PivotTo(CFrame.new(mouse.Hit.Position + Vector3.new(0, 3, 0)))
+	end
+end
+createButton("Click Teleport [T]", false, doTeleport)
+
+-- ==========================================
+-- 3. LOOPS & KEYBINDS
+-- ==========================================
+UserInputService.JumpRequest:Connect(function()
+	if not states.MultiJump or not canJump then return end
+	local _, hum = getChar()
+	if hum:GetState() == Enum.HumanoidStateType.Freefall then
+		canJump = false
+		hum:ChangeState(Enum.HumanoidStateType.Jumping)
+		task.wait(0.15)
+		canJump = true
+	end
+end) 
+
+UserInputService.InputBegan:Connect(function(input, gp)
+if gp then return end
+if input.KeyCode == Enum.KeyCode.Q then doDash() end
+if input.KeyCode == Enum.KeyCode.T then doTeleport() end
+end)
+RunService.Stepped:Connect(function()
+if states.Noclip and player.Character then
+for _, part in ipairs(player.Character:GetDescendants()) do
+if part:IsA("BasePart") and part.CanCollide then
+part.CanCollide = false
+end
+end
+end
+end)
+RunService.RenderStepped:Connect(function()
+if states.Fly and bv and bg then
+local dir = Vector3.zero
+if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += camera.CFrame.LookVector end
+if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= camera.CFrame.LookVector end
+if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += camera.CFrame.RightVector end
+if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= camera.CFrame.RightVector end
+bv.Velocity = dir * 65
+bg.CFrame = camera.CFrame
+end
+end)
 

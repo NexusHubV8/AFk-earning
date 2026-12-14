@@ -1,1 +1,49 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+-- İstemci -> Sunucu (Satın alma isteği) ve Sunucu -> İstemci (Sonuç bildirimi)
+local buyRequestRemote = remotes:WaitForChild("BuyGunRequest")
+local shopResultRemote = remotes:WaitForChild("GunShopResult")
+
+-- GUI Referansları (StarterGui -> GunShop yapısına göre)
+local gunShopGui = script.Parent
+local gunsContainer = gunShopGui:WaitForChild("Body"):WaitForChild("Container"):WaitForChild("Content"):WaitForChild("Guns")
+local statusLabel = gunShopGui:WaitForChild("Body"):WaitForChild("StatusLabel")
+
+local debounce = false
+
+-- Mağaza içindeki tüm silah kartlarının Buy butonlarını bağla
+for _, gunCard in ipairs(gunsContainer:GetChildren()) do
+	if gunCard:IsA("Frame") then
+		local buyButton = gunCard:FindFirstChild("Buy")
+		if buyButton and buyButton:IsA("GuiButton") then
+			buyButton.MouseButton1Click:Connect(function()
+				if debounce then return end
+				debounce = true
+
+				-- Sunucuya yalnızca satın alınmak istenen silahın adını gönder
+				buyRequestRemote:FireServer(gunCard.Name)
+
+				task.wait(0.3)
+				debounce = false
+			end)
+		end
+	end
+end
+
+-- Sunucudan dönen satın alma sonucunu dinle ve ekrana yazdır
+shopResultRemote.OnClientEvent:Connect(function(resultData)
+	if typeof(resultData) ~= "table" then return end
+
+	if resultData.Ok == true then
+		statusLabel.TextColor3 = Color3.fromRGB(0, 215, 130)
+		statusLabel.Text = resultData.Text or "Satın alma başarılı!"
+	else
+		statusLabel.TextColor3 = Color3.fromRGB(235, 75, 85)
+		statusLabel.Text = resultData.Text or "Yetersiz bakiye!"
+	end
+end)
 

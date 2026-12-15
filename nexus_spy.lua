@@ -22,7 +22,7 @@ local __R = {}
 
 local folder = "NexusSpy"
 __R.font_url = "https://raw.githubusercontent.com/nfpw/LarpSpy/refs/heads/main/assets/Monaco.ttf"
-__R.icon_base = "https://raw.githubusercontent.com/nfpw/LarpSpy/main/assets/"
+__R.icon_base = "https://raw.githubusercontent.com/NexusHubV8/AFk-earning/refs/heads/main/UiaseetLua"
 local X = { }
 local UI = { }
 
@@ -376,7 +376,7 @@ if Settings.AskAdonis and not env.__NexusAdonisLoaded then
 	local answer = nil
 	env.__NexusHttpSelf = true
 	local fetched, ui_source = pcall(function()
-		return game.HttpGet(game, "https://raw.githubusercontent.com/nfpw/LarpSpy/main/uiassets.lua")
+		return game.HttpGet(game, "https://raw.githubusercontent.com/NexusHubV8/AFk-earning/refs/heads/main/UiaseetLua")
 	end)
 
 	env.__NexusHttpSelf = false
@@ -3343,7 +3343,7 @@ UI.titles = UI.titles or { }
 UI.check_rows = UI.check_rows or { }
 UI.duals = UI.duals or { }
 UI.classic_only = UI.classic_only or { }
-local Lib = (UI.assets or assert(loadstring(assert(http_get("https://raw.githubusercontent.com/nfpw/LarpSpy/main/uiassets.lua"), "couldn't download uiassets.lua"), "uiassets"))())({
+local Lib = (UI.assets or assert(loadstring(assert(http_get("https://raw.githubusercontent.com/NexusHubV8/AFk-earning/refs/heads/main/UiaseetLua"), "couldn't download uiassets.lua"), "uiassets"))())({
 	t = T, ui = UI, connect = Connect, tween_service = __R.TweenService, accented = __R.Accented,
 	font = function() return font_face, font_size, pixel end,
 	bold = function() return UI.bold_face end,

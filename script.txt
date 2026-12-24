@@ -1,3 +1,10 @@
+if game.PlaceId ~= 134649509355224 then
+    game:GetService("Players").LocalPlayer:Kick(
+        "This script only works in Snipe For Animals!"
+    )
+    return
+end
+
 if _G._AutoX2TrainCleanup then
     pcall(_G._AutoX2TrainCleanup)
 end

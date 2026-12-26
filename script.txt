@@ -1,3 +1,4 @@
+
 if game.PlaceId ~= 134649509355224 then
     game:GetService("Players").LocalPlayer:Kick(
         "This script only works in Snipe For Animals!"
@@ -12,55 +13,133 @@ end
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
-local AfkStationGui = PlayerGui:WaitForChild("AfkStation")
 
-local VirtualInputManager = not firesignal and game:GetService("VirtualInputManager") or nil
-local running = true
+local gui = Instance.new("ScreenGui")
+gui.Name = "AutoX2TrainGUI"
+gui.ResetOnSpawn = false
+gui.Parent = PlayerGui
 
-local function clickTap(tapFrame)
-    if not running or not AfkStationGui.Enabled or tapFrame.Name ~= "Tap" then
-        return
-    end
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 240, 0, 150)
+frame.Position = UDim2.new(0.5, -120, 0.5, -75)
+frame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+frame.Parent = gui
 
-    local button = tapFrame:FindFirstChild("Button") or tapFrame:WaitForChild("Button", 1)
-    if not button or not button:IsA("TextButton") then
-        return
-    end
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = frame
 
-    local delayTime = 0.4 + math.random() * 0.7
-    task.wait(delayTime)
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 35)
+title.BackgroundTransparency = 1
+title.Text = "AUTO X2 TRAIN"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextSize = 18
+title.Font = Enum.Font.GothamBold
+title.Parent = frame
 
-    if not running or not AfkStationGui.Enabled or not tapFrame.Parent or not button.Parent or not button.Active then
-        return
-    end
+local status = Instance.new("TextLabel")
+status.Position = UDim2.new(0, 0, 0, 38)
+status.Size = UDim2.new(1, 0, 0, 25)
+status.BackgroundTransparency = 1
+status.Text = "Status: OFF"
+status.TextColor3 = Color3.fromRGB(255, 80, 80)
+status.Font = Enum.Font.Gotham
+status.TextSize = 13
+status.Parent = frame
 
-    if firesignal then
-        firesignal(button.Activated)
-    elseif VirtualInputManager then
-        local pos = button.AbsolutePosition + (button.AbsoluteSize * 0.5)
-        VirtualInputManager:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 1)
-        task.wait(0.05)
-        VirtualInputManager:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 1)
-    end
+local toggle = Instance.new("TextButton")
+toggle.Size = UDim2.new(0, 190, 0, 38)
+toggle.Position = UDim2.new(0.5, -95, 0, 75)
+toggle.BackgroundColor3 = Color3.fromRGB(35, 170, 90)
+toggle.Text = "START"
+toggle.TextColor3 = Color3.new(1, 1, 1)
+toggle.Font = Enum.Font.GothamBold
+toggle.TextSize = 15
+toggle.Parent = frame
+
+Instance.new("UICorner", toggle).CornerRadius = UDim.new(0, 8)
+
+local close = Instance.new("TextButton")
+close.Size = UDim2.new(0, 25, 0, 25)
+close.Position = UDim2.new(1, -30, 0, 5)
+close.BackgroundTransparency = 1
+close.Text = "X"
+close.TextColor3 = Color3.new(1, 1, 1)
+close.TextSize = 16
+close.Parent = frame
+
+local running = false
+
+local function startScript()
+    -- Mevcut Auto x2 Train kodunu buraya bağlayabilirsin.
+    running = true
+    status.Text = "Status: ON"
+    status.TextColor3 = Color3.fromRGB(70, 255, 120)
+    toggle.Text = "STOP"
+    toggle.BackgroundColor3 = Color3.fromRGB(190, 55, 55)
 end
 
-local conn = AfkStationGui.ChildAdded:Connect(function(child)
-    if running and child.Name == "Tap" then
-        task.spawn(clickTap, child)
+local function stopScript()
+    running = false
+
+    if _G._AutoX2TrainCleanup then
+        pcall(_G._AutoX2TrainCleanup)
+        _G._AutoX2TrainCleanup = nil
+    end
+
+    status.Text = "Status: OFF"
+    status.TextColor3 = Color3.fromRGB(255, 80, 80)
+    toggle.Text = "START"
+    toggle.BackgroundColor3 = Color3.fromRGB(35, 170, 90)
+end
+
+toggle.MouseButton1Click:Connect(function()
+    if running then
+        stopScript()
+    else
+        startScript()
     end
 end)
 
-local existingTap = AfkStationGui:FindFirstChild("Tap")
-if existingTap then
-    task.spawn(clickTap, existingTap)
-end
+close.MouseButton1Click:Connect(function()
+    stopScript()
+    gui:Destroy()
+end)
 
-_G._AutoX2TrainCleanup = function()
-    running = false
-    if conn then
-        conn:Disconnect()
-        conn = nil
+-- Sürüklenebilir GUI
+local UserInputService = game:GetService("UserInputService")
+local dragging = false
+local dragStart
+local startPos
+
+title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = frame.Position
     end
-end
+end)
 
-print("[Auto x2 Train]", LocalPlayer.Name)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
+        local delta = input.Position - dragStart
+        frame.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)

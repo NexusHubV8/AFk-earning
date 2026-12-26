@@ -1,145 +1,168 @@
 
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
 if game.PlaceId ~= 134649509355224 then
-    game:GetService("Players").LocalPlayer:Kick(
-        "This script only works in Snipe For Animals!"
-    )
+    player:Kick("This script only works in Snipe For Animals!")
     return
 end
 
-if _G._AutoX2TrainCleanup then
-    pcall(_G._AutoX2TrainCleanup)
+if _G.AutoX2GUI then
+    pcall(_G.AutoX2GUI)
 end
 
-local Players = game:GetService("Players")
-local LocalPlayer = Players.LocalPlayer
-local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+local running = false
+local connections = {}
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "AutoX2TrainGUI"
 gui.ResetOnSpawn = false
-gui.Parent = PlayerGui
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 999
+gui.Parent = playerGui
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 240, 0, 150)
-frame.Position = UDim2.new(0.5, -120, 0.5, -75)
-frame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+frame.Size = UDim2.fromOffset(260, 175)
+frame.Position = UDim2.new(0.5, -130, 0.5, -87)
+frame.BackgroundColor3 = Color3.fromRGB(25, 27, 38)
+frame.BorderSizePixel = 0
 frame.Parent = gui
 
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 10)
-corner.Parent = frame
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, 0, 0, 35)
+title.Size = UDim2.new(1, -40, 0, 45)
+title.Position = UDim2.fromOffset(10, 0)
 title.BackgroundTransparency = 1
 title.Text = "AUTO X2 TRAIN"
-title.TextColor3 = Color3.fromRGB(255, 255, 255)
-title.TextSize = 18
+title.TextColor3 = Color3.fromRGB(255,255,255)
 title.Font = Enum.Font.GothamBold
+title.TextSize = 19
 title.Parent = frame
 
-local status = Instance.new("TextLabel")
-status.Position = UDim2.new(0, 0, 0, 38)
-status.Size = UDim2.new(1, 0, 0, 25)
-status.BackgroundTransparency = 1
-status.Text = "Status: OFF"
-status.TextColor3 = Color3.fromRGB(255, 80, 80)
-status.Font = Enum.Font.Gotham
-status.TextSize = 13
-status.Parent = frame
-
-local toggle = Instance.new("TextButton")
-toggle.Size = UDim2.new(0, 190, 0, 38)
-toggle.Position = UDim2.new(0.5, -95, 0, 75)
-toggle.BackgroundColor3 = Color3.fromRGB(35, 170, 90)
-toggle.Text = "START"
-toggle.TextColor3 = Color3.new(1, 1, 1)
-toggle.Font = Enum.Font.GothamBold
-toggle.TextSize = 15
-toggle.Parent = frame
-
-Instance.new("UICorner", toggle).CornerRadius = UDim.new(0, 8)
-
 local close = Instance.new("TextButton")
-close.Size = UDim2.new(0, 25, 0, 25)
-close.Position = UDim2.new(1, -30, 0, 5)
-close.BackgroundTransparency = 1
+close.Size = UDim2.fromOffset(30, 30)
+close.Position = UDim2.new(1, -35, 0, 7)
+close.BackgroundColor3 = Color3.fromRGB(190, 55, 55)
 close.Text = "X"
-close.TextColor3 = Color3.new(1, 1, 1)
-close.TextSize = 16
+close.TextColor3 = Color3.new(1,1,1)
+close.Font = Enum.Font.GothamBold
+close.TextSize = 15
 close.Parent = frame
 
-local running = false
+Instance.new("UICorner", close).CornerRadius = UDim.new(0, 7)
 
-local function startScript()
-    -- Mevcut Auto x2 Train kodunu buraya bağlayabilirsin.
-    running = true
-    status.Text = "Status: ON"
-    status.TextColor3 = Color3.fromRGB(70, 255, 120)
-    toggle.Text = "STOP"
-    toggle.BackgroundColor3 = Color3.fromRGB(190, 55, 55)
-end
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, 0, 0, 25)
+status.Position = UDim2.fromOffset(0, 48)
+status.BackgroundTransparency = 1
+status.Text = "STATUS: OFF"
+status.TextColor3 = Color3.fromRGB(255, 90, 90)
+status.Font = Enum.Font.GothamBold
+status.TextSize = 14
+status.Parent = frame
 
-local function stopScript()
-    running = false
+local start = Instance.new("TextButton")
+start.Size = UDim2.new(0.8, 0, 0, 38)
+start.Position = UDim2.new(0.1, 0, 0, 85)
+start.BackgroundColor3 = Color3.fromRGB(35, 170, 90)
+start.Text = "START"
+start.TextColor3 = Color3.new(1,1,1)
+start.Font = Enum.Font.GothamBold
+start.TextSize = 15
+start.Parent = frame
 
-    if _G._AutoX2TrainCleanup then
-        pcall(_G._AutoX2TrainCleanup)
-        _G._AutoX2TrainCleanup = nil
-    end
+Instance.new("UICorner", start).CornerRadius = UDim.new(0, 8)
 
-    status.Text = "Status: OFF"
-    status.TextColor3 = Color3.fromRGB(255, 80, 80)
-    toggle.Text = "START"
-    toggle.BackgroundColor3 = Color3.fromRGB(35, 170, 90)
-end
+local stop = Instance.new("TextButton")
+stop.Size = UDim2.new(0.8, 0, 0, 32)
+stop.Position = UDim2.new(0.1, 0, 0, 130)
+stop.BackgroundColor3 = Color3.fromRGB(170, 55, 55)
+stop.Text = "STOP"
+stop.TextColor3 = Color3.new(1,1,1)
+stop.Font = Enum.Font.GothamBold
+stop.TextSize = 14
+stop.Parent = frame
 
-toggle.MouseButton1Click:Connect(function()
+Instance.new("UICorner", stop).CornerRadius = UDim.new(0, 8)
+
+local function setStatus(value)
+    running = value
+
     if running then
-        stopScript()
+        status.Text = "STATUS: ON"
+        status.TextColor3 = Color3.fromRGB(70, 255, 120)
     else
-        startScript()
+        status.Text = "STATUS: OFF"
+        status.TextColor3 = Color3.fromRGB(255, 90, 90)
     end
+end
+
+start.MouseButton1Click:Connect(function()
+    setStatus(true)
 end)
 
-close.MouseButton1Click:Connect(function()
-    stopScript()
-    gui:Destroy()
+stop.MouseButton1Click:Connect(function()
+    setStatus(false)
 end)
 
--- Sürüklenebilir GUI
-local UserInputService = game:GetService("UserInputService")
+-- GUI sürükleme
 local dragging = false
 local dragStart
-local startPos
+local startPosition
 
 title.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
+    or input.UserInputType == Enum.UserInputType.Touch then
         dragging = true
         dragStart = input.Position
-        startPos = frame.Position
+        startPosition = frame.Position
     end
 end)
 
-UserInputService.InputChanged:Connect(function(input)
-    if dragging and (
-        input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch
-    ) then
-        local delta = input.Position - dragStart
-        frame.Position = UDim2.new(
-            startPos.X.Scale,
-            startPos.X.Offset + delta.X,
-            startPos.Y.Scale,
-            startPos.Y.Offset + delta.Y
-        )
-    end
-end)
+table.insert(connections,
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (
+            input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch
+        ) then
+            local delta = input.Position - dragStart
 
-UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
+            frame.Position = UDim2.new(
+                startPosition.X.Scale,
+                startPosition.X.Offset + delta.X,
+                startPosition.Y.Scale,
+                startPosition.Y.Offset + delta.Y
+            )
+        end
+    end)
+)
+
+table.insert(connections,
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = false
+            dragging = false
+        end
+    end)
+)
+
+_G.AutoX2GUI = function()
+    setStatus(false)
+
+    for _, connection in ipairs(connections) do
+        connection:Disconnect()
     end
+
+    gui:Destroy()
+    _G.AutoX2GUI = nil
+end
+
+close.MouseButton1Click:Connect(function()
+    _G.AutoX2GUI()
 end)
+
+print("Auto X2 Train GUI loaded!")

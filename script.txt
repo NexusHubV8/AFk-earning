@@ -1,130 +1,64 @@
-
--- LocalScript
-local Players = game:GetService("Players")
-local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
-
-local afkGui = playerGui:WaitForChild("AfkStation")
-
-local running = false
-local connections = {}
-local generation = 0
-
-local function disconnectAll()
-    for _, connection in ipairs(connections) do
-        connection:Disconnect()
-    end
-    table.clear(connections)
-end
-
-local function processTap(tap)
-    local currentGeneration = generation
-
-    task.spawn(function()
-        if not running or tap.Name ~= "Tap" then return end
-
-        local button = tap:FindFirstChild("Button")
-        if not button or not button:IsA("TextButton") then return end
-
-        task.wait(math.random(4, 11) / 10)
-
-        if not running or currentGeneration ~= generation then return end
-        if not tap.Parent or not button.Parent then return end
-        if not afkGui.Enabled or not button.Active then return end
-
-        -- Kendi oyununun TAP işlemini burada yönet.
-        -- Örneğin: button.Activated:Connect(...)
-    end)
-end
-
-local function start()
-    if running then return end
-
-    running = true
-    generation += 1
-
-    for _, child in ipairs(afkGui:GetChildren()) do
-        if child.Name == "Tap" then
-            processTap(child)
-        end
-    end
-
-    table.insert(connections,
-        afkGui.ChildAdded:Connect(function(child)
-            if running and child.Name == "Tap" then
-                processTap(child)
-            end
-        end)
+if game.PlaceId ~= 134649509355224 then
+    game:GetService("Players").LocalPlayer:Kick(
+        "This script only works in Snipe For Animals!"
     )
+    return
 end
 
-local function stop()
+if _G._AutoX2TrainCleanup then
+    pcall(_G._AutoX2TrainCleanup)
+end
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+local AfkStationGui = PlayerGui:WaitForChild("AfkStation")
+
+local VirtualInputManager = not firesignal and game:GetService("VirtualInputManager") or nil
+local running = true
+
+local function clickTap(tapFrame)
+    if not running or not AfkStationGui.Enabled or tapFrame.Name ~= "Tap" then
+        return
+    end
+
+    local button = tapFrame:FindFirstChild("Button") or tapFrame:WaitForChild("Button", 1)
+    if not button or not button:IsA("TextButton") then
+        return
+    end
+
+    local delayTime = 0.4 + math.random() * 0.7
+    task.wait(delayTime)
+
+    if not running or not AfkStationGui.Enabled or not tapFrame.Parent or not button.Parent or not button.Active then
+        return
+    end
+
+    if firesignal then
+        firesignal(button.Activated)
+    elseif VirtualInputManager then
+        local pos = button.AbsolutePosition + (button.AbsoluteSize * 0.5)
+        VirtualInputManager:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 1)
+        task.wait(0.05)
+        VirtualInputManager:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 1)
+    end
+end
+
+local conn = AfkStationGui.ChildAdded:Connect(function(child)
+    if running and child.Name == "Tap" then
+        task.spawn(clickTap, child)
+    end
+end)
+
+local existingTap = AfkStationGui:FindFirstChild("Tap")
+if existingTap then
+    task.spawn(clickTap, existingTap)
+end
+
+_G._AutoX2TrainCleanup = function()
     running = false
-    generation += 1
-    disconnectAll()
+    if conn then
+        conn:Disconnect()
+        conn = nil
+    end
 end
-
--- GUI
-local gui = Instance.new("ScreenGui")
-gui.Name = "AutoTapGUI"
-gui.ResetOnSpawn = false
-gui.Parent = playerGui
-
-local frame = Instance.new("Frame")
-frame.Size = UDim2.fromOffset(250, 155)
-frame.Position = UDim2.new(0.5, -125, 0.5, -77)
-frame.BackgroundColor3 = Color3.fromRGB(28, 30, 42)
-frame.Parent = gui
-
-Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
-
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, 0, 0, 40)
-title.BackgroundTransparency = 1
-title.Text = "AUTO X2 TRAIN"
-title.TextColor3 = Color3.new(1, 1, 1)
-title.Font = Enum.Font.GothamBold
-title.TextSize = 18
-title.Parent = frame
-
-local status = Instance.new("TextLabel")
-status.Position = UDim2.fromOffset(0, 42)
-status.Size = UDim2.new(1, 0, 0, 25)
-status.BackgroundTransparency = 1
-status.Text = "STATUS: OFF"
-status.TextColor3 = Color3.fromRGB(255, 80, 80)
-status.Parent = frame
-
-local function makeButton(name, y, color)
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(0.8, 0, 0, 35)
-    b.Position = UDim2.new(0.1, 0, 0, y)
-    b.BackgroundColor3 = color
-    b.Text = name
-    b.TextColor3 = Color3.new(1, 1, 1)
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 14
-    b.Parent = frame
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
-    return b
-end
-
-local startButton = makeButton(
-    "START", 75, Color3.fromRGB(35, 165, 90)
-)
-
-local stopButton = makeButton(
-    "STOP", 115, Color3.fromRGB(185, 55, 55)
-)
-
-startButton.MouseButton1Click:Connect(function()
-    start()
-    status.Text = "STATUS: ON"
-    status.TextColor3 = Color3.fromRGB(70, 255, 120)
-end)
-
-stopButton.MouseButton1Click:Connect(function()
-    stop()
-    status.Text = "STATUS: OFF"
-    status.TextColor3 = Color3.fromRGB(255, 80, 80)
-end)
